@@ -15,7 +15,7 @@ service cloud.firestore {
 
     function playerFields(d) {
       return d.name is string && d.name.size() > 0 && d.name.size() <= 40
-        && !d.name.matches('.*@.*')
+        && d.name.matches('^[^@]+$')
         && d.city is string && d.city.size() > 0 && d.city.size() <= 80;
     }
 
@@ -63,7 +63,7 @@ service cloud.firestore {
           'userId', 'name', 'city', 'date', 'puzzleId', 'level', 'seconds',
           'mistakes', 'hints', 'accuracy', 'xp', 'score', 'updatedAt'
         ])
-        && owns(d.userId) && playerFields(d)
+        && owns(d.userId) && playerFields(d) && d.city.matches('^[^@]+$')
         && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && d.level in ['easy', 'medium', 'hard', 'expert', 'master']
         && d.puzzleId is string

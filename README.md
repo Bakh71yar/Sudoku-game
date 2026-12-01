@@ -51,7 +51,7 @@ The generator shuffles a valid solved grid using a seed, then removes clues whil
 
 The browser sends `POST /api/coach` with a Firebase ID token, a question, and up to ten recent hints and mistakes each. The server validates request size and shape, verifies the account through Firebase, rate-limits requests per verified user and per running instance, then sends the minimized context to Groq. Provider errors and timeouts reach the UI as a short status and local advice. The Firebase token is used only with Firebase and does not go to Groq.
 
-Local profiles and attempt histories use browser storage. Firebase profiles are private to the owner. The public leaderboard stores a display name, city, Firebase-derived player identifier, puzzle metadata, and scores. It omits email addresses and invite entries. The new collection starts fresh. Existing profile documents and legacy results are untouched, and the proposed rules deny client access to the legacy result collection.
+Local profiles and attempt histories use browser storage. Firebase profiles are private to the owner. The public leaderboard stores a display name, city, Firebase-derived player identifier, puzzle metadata, and scores. Its rules reject extra fields and disallow email-like display names and cities. The new collection starts fresh, and the proposed rules deny client access to the legacy result collection.
 
 ## Testing
 
@@ -61,15 +61,15 @@ npm test         # Node.js test runner only
 npm run test:http # Local loopback HTTP smoke checks
 ```
 
-The automated suite checks puzzle validity, reproducibility and clue counts, Coach request boundaries and timeout handling, credential isolation, browser storage cleanup, streaks, ranking, and local fallback. Firebase and Groq calls in unit tests use mocked responses. The pull request workflow runs the checks and starts the local server for HTTP smoke tests on Node.js 22.
+The automated suite checks puzzle validity, reproducibility and clue counts, Coach request boundaries and timeout handling, credential isolation, browser storage cleanup, streaks, ranking, and local fallback. Firebase and Groq calls in unit tests use mocked responses. The pull request workflow runs the suite and HTTP smoke tests on Node.js 22 and runs the Firebase emulator checks in a separate job.
 
-With the Firebase CLI and the supported Java runtime installed, use the loopback-only emulator access suite:
+With Node.js 22 and JDK 21, run the same loopback-only emulator suite as CI:
 
 ```sh
-firebase emulators:exec --only auth,firestore --project demo-sudoku 'node scripts/check-firestore.js'
+npm exec --yes --package=firebase-tools@15.21.0 -- firebase emulators:exec --non-interactive --only auth,firestore --project demo-sudoku 'node scripts/check-firestore.js'
 ```
 
-This exercises owner and cross-user access, allowed and rejected writes, public leaderboard reads, and query limits against demo data.
+The suite exercises email/password sign-in, emulated Google sign-in, owner and cross-user access, invalid writes, public leaderboard reads, and query limits. It also checks that the AI Coach accepts supported emulated sessions, rejects anonymous or invalid sessions, and calls a stubbed Groq provider only after authentication. Browser OAuth and live provider configuration require a separate check in an approved test environment.
 
 ## Credential incident response
 
