@@ -43,10 +43,11 @@
             <div class="coach-box coach-advice" data-ai-advice>После первой игры здесь появится последний разбор и советы.</div>
             <div class="field">
               <label for="ai-question-page">Вопрос</label>
-              <textarea id="ai-question-page" data-ai-question rows="4" placeholder="Например: как мне решать сложные блоки быстрее? Или задай любой другой вопрос."></textarea>
+              <textarea id="ai-question-page" data-ai-question maxlength="800" rows="4" placeholder="Например: как мне решать сложные блоки быстрее? Или задай любой другой вопрос."></textarea>
             </div>
             <div class="ai-question-actions">
-              <button class="button accent" type="button" data-ai-ask-page>Спросить AI</button>
+              <p>Вопрос и история ходов отправляются в Groq. Не вводите личные данные.</p>
+          <button class="button accent" type="button" data-ai-ask-page>Спросить AI</button>
             </div>
           </article>
           <article class="card ai-answer-card">
@@ -56,6 +57,6 @@
         </section>
       </main>
     </div>
-    <script src="app.js"></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>

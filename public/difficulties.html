@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Сложный · Morning Sudoku Arena</title>
+    <title>Уровни · Morning Sudoku Arena</title>
     <link rel="stylesheet" href="styles.css">
   </head>
-  <body data-page="difficulty-level" data-level="hard">
+  <body data-page="difficulties">
     <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="index.html" aria-label="Morning Sudoku Arena">
@@ -25,22 +25,19 @@
           <span data-user-name>Профиль</span>
         </a>
       </header>
+
       <main class="section">
         <div class="page-head">
           <div>
-            <p class="eyebrow">Тренировочная дорожка</p>
-            <h2><span data-level-title>Сложный</span> режим</h2>
-            <p data-level-summary>Загружаем прогресс...</p>
+            <p class="eyebrow">Уровни тренировок</p>
+            <h2>Выберите дорожку уровней</h2>
+            <p>Каждый уровень открывается отдельной игрой с тем же рабочим полем, таймером, заметками и Coach.</p>
           </div>
+          <a class="button secondary" href="daily.html">Challenge дня</a>
         </div>
-        <section class="engagement-strip">
-          <article class="card"><h3>Focus Rank</h3><p>Ранг растет за честные решения без лишних ошибок.</p></article>
-          <article class="card"><h3>Clean Solve</h3><p>Бонус XP за точность и спокойный темп.</p></article>
-          <article class="card"><h3>Path Progress</h3><p>Каждый пройденный уровень остается отмеченным.</p></article>
-        </section>
-        <section class="level-list" data-level-list></section>
+        <section class="grid" data-difficulties></section>
       </main>
     </div>
-    <script src="app.js"></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>

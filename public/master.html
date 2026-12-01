@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Уровни · Morning Sudoku Arena</title>
+    <title>Мастер · Morning Sudoku Arena</title>
     <link rel="stylesheet" href="styles.css">
   </head>
-  <body data-page="difficulties">
+  <body data-page="difficulty-level" data-level="master">
     <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="index.html" aria-label="Morning Sudoku Arena">
@@ -25,19 +25,22 @@
           <span data-user-name>Профиль</span>
         </a>
       </header>
-
       <main class="section">
         <div class="page-head">
           <div>
-            <p class="eyebrow">Уровни тренировок</p>
-            <h2>Выберите дорожку уровней</h2>
-            <p>Каждый уровень открывается отдельной игрой с тем же рабочим полем, таймером, заметками и Coach.</p>
+            <p class="eyebrow">Pro-дорожка</p>
+            <h2><span data-level-title>Мастер</span> режим</h2>
+            <p data-level-summary>Загружаем прогресс...</p>
           </div>
-          <a class="button secondary" href="daily.html">Challenge дня</a>
         </div>
-        <section class="grid" data-difficulties></section>
+        <section class="engagement-strip">
+          <article class="card"><h3>Master Pace</h3><p>Длинные решения, больше терпения и высокий XP за чистые партии.</p></article>
+          <article class="card"><h3>No Guessing</h3><p>Режим вознаграждает доказанные ходы и аккуратные исключения.</p></article>
+          <article class="card"><h3>AI Training</h3><p>Coach помогает найти стратегию, а не просто следующую цифру.</p></article>
+        </section>
+        <section class="level-list" data-level-list></section>
       </main>
     </div>
-    <script src="app.js"></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>

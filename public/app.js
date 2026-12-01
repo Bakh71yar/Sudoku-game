@@ -1,66 +1,16 @@
-const DIFFICULTIES = {
-  easy: {
-    title: "Легкий",
-    remove: 38,
-    target: "5-8 минут",
-    description:
-      "Больше открытых цифр, спокойный старт и меньше риска застрять.",
-  },
-  medium: {
-    title: "Средний",
-    remove: 46,
-    target: "8-12 минут",
-    description:
-      "Баланс скорости и логики, хороший режим для ежедневной тренировки.",
-  },
-  hard: {
-    title: "Сложный",
-    remove: 54,
-    target: "12-18 минут",
-    description: "Меньше подсказок на поле, больше пользы от заметок и Coach.",
-  },
-  expert: {
-    title: "Эксперт",
-    remove: 58,
-    target: "18-25 минут",
-    description:
-      "Pro-режим для сильных игроков: больше пустых клеток и выше ценность notes.",
-    pro: true,
-  },
-  master: {
-    title: "Мастер",
-    remove: 62,
-    target: "25+ минут",
-    description:
-      "Максимальная Pro-дорожка для глубокого фокуса, терпения и AI-разбора.",
-    pro: true,
-  },
-};
+import { createPuzzle, dailyPuzzle, DIFFICULTIES } from "./js/sudoku.js";
+import { accountIdFor, clearActiveUser, createUserProfile, findAccount, getAccounts, getLocalResults, getUser, purgeLegacyPasswords, saveLocalResult, saveUser } from "./js/storage.js";
+import { bestDailyRows, calculateScore, todayKey, updateDailyStreak } from "./js/progress.js";
+import { buildCoachContext, coachFallback, requestAiCoach } from "./js/coach.js";
+import { getFirebaseServices, loadFirebaseResults, saveFirebaseProfile, saveFirebaseResult, signInOrCreateEmailUser, verifiedSession } from "./js/firebase.js";
 
-const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyBxt9tUSMMF-o9i1ZMJT6FiF26HQaZL4M8",
-  authDomain: "sudokugame-821f6.firebaseapp.com",
-  projectId: "sudokugame-821f6",
-  storageBucket: "sudokugame-821f6.firebasestorage.app",
-  messagingSenderId: "565907209385",
-  appId: "1:565907209385:web:b7f34d4fbb3db629cb7db8",
-  measurementId: "G-ZLPBT4V55Z",
-};
-
-const AI_COACH_ENDPOINT = "http://127.0.0.1:8787/api/coach";
-const AI_DEPLOYED_ENDPOINT = "/api/coach";
-const GROQ_DIRECT_API_KEY = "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";
-const GROQ_DIRECT_API_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_DIRECT_MODEL = "llama-3.3-70b-versatile";
 const FREE_DAILY_HINT_LIMIT = 3;
 const FREE_DAILY_AI_LIMIT = 3;
 const FREE_DAILY_PUZZLE_LIMIT = 1;
 const INVITES_FOR_PRO = 3;
 const CLEAN_SOLVES_FOR_TRIAL = 10;
 const PRO_TRIAL_DAYS = 7;
-const PRO_LEVELS = new Set(["expert", "master"]);
 
-const PUZZLES = buildPuzzleCatalog();
 
 const state = {
   selected: null,
@@ -105,221 +55,6 @@ const PRO_AVATARS = [
   ["alchemy", "Fullmetal Alchemist: алхимия"],
   ["spirit", "Spirited Away: дух"],
 ];
-
-function seededRandom(seed) {
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i += 1) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return function next() {
-    hash += hash << 13;
-    hash ^= hash >>> 7;
-    hash += hash << 3;
-    hash ^= hash >>> 17;
-    hash += hash << 5;
-    return (hash >>> 0) / 4294967296;
-  };
-}
-
-function shuffleWithSeed(items, seed) {
-  const values = [...items];
-  const random = seededRandom(seed);
-  for (let i = values.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(random() * (i + 1));
-    [values[i], values[j]] = [values[j], values[i]];
-  }
-  return values;
-}
-
-function buildSolvedGrid(seed) {
-  const random = seededRandom(seed);
-  const pattern = (row, col) => (row * 3 + Math.floor(row / 3) + col) % 9;
-  const rows = shuffleWithSeed([0, 1, 2], `${seed}:bands`).flatMap((band) => {
-    return shuffleWithSeed([0, 1, 2], `${seed}:row:${band}`).map(
-      (row) => band * 3 + row,
-    );
-  });
-  const cols = shuffleWithSeed([0, 1, 2], `${seed}:stacks`).flatMap((stack) => {
-    return shuffleWithSeed([0, 1, 2], `${seed}:col:${stack}`).map(
-      (col) => stack * 3 + col,
-    );
-  });
-  const nums = shuffleWithSeed([1, 2, 3, 4, 5, 6, 7, 8, 9], `${seed}:nums`);
-  if (random() > 0.5) rows.reverse();
-  if (random() > 0.5) cols.reverse();
-  return rows
-    .flatMap((row) => cols.map((col) => String(nums[pattern(row, col)])))
-    .join("");
-}
-
-function createPuzzle(level, index, seedOverride) {
-  const meta = DIFFICULTIES[level] || DIFFICULTIES.medium;
-  const seed = seedOverride || `${level}:${index}`;
-  const solution = buildSolvedGrid(seed);
-  const holes = shuffleWithSeed(
-    Array.from({ length: 81 }, (_, i) => i),
-    `${seed}:holes`,
-  ).slice(0, meta.remove);
-  const puzzle = solution.split("");
-  holes.forEach((position) => {
-    puzzle[position] = "0";
-  });
-  return {
-    id: seedOverride ? seed : `${level}-${index}`,
-    level,
-    index,
-    title: seedOverride ? "Daily Challenge" : `${meta.title} #${index}`,
-    puzzle: puzzle.join(""),
-    solution,
-    description: meta.description,
-  };
-}
-
-function buildPuzzleCatalog() {
-  const catalog = {};
-  Object.keys(DIFFICULTIES).forEach((level) => {
-    const seen = new Set();
-    catalog[level] = Array.from({ length: 50 }, (_, index) => {
-      let puzzle = createPuzzle(level, index + 1);
-      let salt = 0;
-      while (seen.has(puzzle.puzzle) && salt < 10) {
-        salt += 1;
-        puzzle = createPuzzle(
-          level,
-          index + 1,
-          `${level}:${index + 1}:retry:${salt}`,
-        );
-      }
-      seen.add(puzzle.puzzle);
-      return puzzle;
-    });
-  });
-  return catalog;
-}
-
-function createBlankStats() {
-  return {
-    totalSeconds: 0,
-    completed: 0,
-    leaderboardRank: 0,
-    averageSeconds: 0,
-    streak: 0,
-    accuracy: 0,
-    xp: 0,
-    pro: false,
-    proSource: "",
-    proTrialUntil: "",
-    invitedFriends: [],
-    cleanNoHintPuzzles: {},
-    lastStreakDate: "",
-    theme: "light",
-    completedPuzzles: {},
-    aiReviewLog: [],
-    dailyStats: {},
-    dailyHintUsage: {},
-    dailyAiUsage: {},
-    dailyPuzzlePlays: {},
-  };
-}
-
-function createUserProfile({ id, name, city, method, email, avatarId }) {
-  return {
-    schemaVersion: 2,
-    id,
-    name,
-    city,
-    method,
-    email,
-    avatarId,
-    signedIn: true,
-    createdAt: new Date().toISOString(),
-    ...createBlankStats(),
-  };
-}
-
-function normalizeUser(raw) {
-  if (!raw || raw.schemaVersion !== 2) {
-    return {
-      schemaVersion: 2,
-      id: "guest-local",
-      name: raw?.name || "Гость",
-      city: raw?.city || "Алматы",
-      method: raw?.signedIn ? "email" : "guest",
-      email: raw?.email || "",
-      avatarId: raw?.avatarId || "mint",
-      signedIn: Boolean(raw?.signedIn),
-      createdAt: raw?.createdAt || new Date().toISOString(),
-      ...createBlankStats(),
-    };
-  }
-  return {
-    ...createUserProfile({
-      id: raw.id || "guest-local",
-      name: raw.name || "Гость",
-      city: raw.city || "Алматы",
-      method: raw.method || "guest",
-      email: raw.email || "",
-      avatarId: raw.avatarId || "mint",
-    }),
-    ...raw,
-    dailyStats: raw.dailyStats || {},
-    dailyHintUsage: raw.dailyHintUsage || {},
-    dailyAiUsage: raw.dailyAiUsage || {},
-    dailyPuzzlePlays: raw.dailyPuzzlePlays || {},
-    completedPuzzles: raw.completedPuzzles || {},
-    aiReviewLog: raw.aiReviewLog || [],
-    xp: raw.xp || 0,
-    pro: Boolean(raw.pro),
-    proSource: raw.proSource || "",
-    proTrialUntil: raw.proTrialUntil || "",
-    invitedFriends: Array.isArray(raw.invitedFriends) ? raw.invitedFriends : [],
-    cleanNoHintPuzzles: raw.cleanNoHintPuzzles || {},
-    lastStreakDate: raw.lastStreakDate || "",
-    theme: raw.theme || "light",
-  };
-}
-
-function getUser() {
-  const saved = localStorage.getItem("sudokuUser");
-  const raw = saved ? JSON.parse(saved) : null;
-  const user = normalizeUser(raw);
-  if (!isValidAvatar(user.avatarId)) {
-    user.avatarId = "mint";
-    saveUser(user);
-  }
-  if (!saved || user.schemaVersion !== raw?.schemaVersion) saveUser(user);
-  return user;
-}
-
-function saveUser(user) {
-  const normalized = normalizeUser(user);
-  localStorage.setItem("sudokuUser", JSON.stringify(normalized));
-  if (normalized.id) {
-    const accounts = getAccounts();
-    accounts[normalized.id] = normalized;
-    localStorage.setItem("sudokuAccounts", JSON.stringify(accounts));
-    localStorage.setItem("sudokuCurrentAccountId", normalized.id);
-  }
-}
-
-function getAccounts() {
-  return JSON.parse(localStorage.getItem("sudokuAccounts") || "{}");
-}
-
-function findAccount(id) {
-  return getAccounts()[id] || null;
-}
-
-function accountIdFor(method, email) {
-  if (method === "guest")
-    return `guest:${crypto.randomUUID ? crypto.randomUUID() : Date.now()}`;
-  return `${method}:${email.trim().toLowerCase()}`;
-}
-
-function getLocalResults() {
-  return JSON.parse(localStorage.getItem("sudokuResults") || "[]");
-}
 
 function puzzleProgressKey(puzzle = state.currentPuzzle) {
   if (!puzzle || puzzle.id.startsWith("daily:")) return "";
@@ -493,47 +228,7 @@ function nextPuzzleUrl(puzzle = state.currentPuzzle) {
   return `daily.html?level=${nextLevel}&task=${nextIndex}`;
 }
 
-function saveLocalResult(result) {
-  const results = getLocalResults().filter((item) => {
-    return !(
-      item.userId === result.userId &&
-      item.date === result.date &&
-      item.puzzleId === result.puzzleId
-    );
-  });
-  results.push(result);
-  localStorage.setItem("sudokuResults", JSON.stringify(results));
-}
-
-let firebaseServicesPromise = null;
 let firebaseReady = false;
-
-async function getFirebaseServices() {
-  if (!firebaseServicesPromise) {
-    firebaseServicesPromise = Promise.all([
-      import("https://www.gstatic.com/firebasejs/10.12.4/firebase-app.js"),
-      import("https://www.gstatic.com/firebasejs/10.12.4/firebase-auth.js"),
-      import("https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore.js"),
-    ]).then(async ([appModule, authModule, firestoreModule]) => {
-      const app = appModule.initializeApp(FIREBASE_CONFIG);
-      const auth = authModule.getAuth(app);
-      await authModule.setPersistence(auth, authModule.browserLocalPersistence);
-      const provider = new authModule.GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: "select_account" });
-      return {
-        app,
-        auth,
-        provider,
-        authModule,
-        db: firestoreModule.getFirestore(app),
-        firestoreModule,
-      };
-    });
-  }
-  const services = await firebaseServicesPromise;
-  firebaseReady = true;
-  return services;
-}
 
 function firebaseAuthErrorMessage(error) {
   const code = error?.code || "";
@@ -550,7 +245,7 @@ function firebaseAuthErrorMessage(error) {
   if (code === "auth/operation-not-allowed") {
     return "Этот способ входа не включен в Firebase Console: Authentication -> Sign-in method.";
   }
-  if (code === "auth/email-already-in-use") return "Эта почта уже зарегистрирована. Введите правильный пароль.";
+  if (code === "auth/email-already-in-use") return "Неверная почта или пароль.";
   if (code === "auth/wrong-password" || code === "auth/invalid-credential") return "Неверная почта или пароль.";
   if (code === "auth/weak-password") return "Пароль слишком слабый. Используйте минимум 6 символов.";
   if (code === "auth/unauthorized-domain") {
@@ -562,7 +257,7 @@ function firebaseAuthErrorMessage(error) {
   if (message.includes("Failed to fetch") || message.includes("network")) {
     return "Firebase SDK не загрузился. Проверьте интернет и доступ к gstatic/firebase.";
   }
-  return `Google вход не прошел: ${code || message}`;
+  return "Вход недоступен. Проверьте настройки Firebase и попробуйте еще раз.";
 }
 
 async function signInWithGoogleProfile({ name, city, avatarId }) {
@@ -597,28 +292,18 @@ function profileFromFirebaseUser(firebaseUser, pending = {}) {
     findAccount(id) ||
     createUserProfile({
       id,
-      name:
-        pending.name ||
-        firebaseUser.displayName ||
-        firebaseUser.email ||
-        "Google Player",
+      name: pending.name || firebaseUser.displayName || "Google Player",
       city: pending.city || "Алматы",
       method: "google",
       email: firebaseUser.email || "",
       avatarId: pending.avatarId || "mint",
     });
-  user.name =
-    pending.name ||
-    user.name ||
-    firebaseUser.displayName ||
-    firebaseUser.email ||
-    "Google Player";
+  user.name = (pending.name || user.name || firebaseUser.displayName || "Google Player").slice(0, 40);
   user.city = pending.city || user.city || "Алматы";
   user.method = "google";
   user.email = firebaseUser.email || user.email || "";
   user.avatarId = pending.avatarId || user.avatarId || "mint";
   user.firebaseUid = firebaseUser.uid;
-  user.photoURL = firebaseUser.photoURL || "";
   return user;
 }
 
@@ -627,166 +312,31 @@ async function finishGoogleRedirectIfNeeded() {
   try {
     const services = await getFirebaseServices();
     const result = await services.authModule.getRedirectResult(services.auth);
-    setAuthStatus(
-      result?.user
-        ? "Google вернул пользователя."
-        : "Ждем ответ Firebase Auth...",
-    );
-    if (result?.user) {
-      await applyFirebaseGoogleUser(result.user);
-      return;
-    }
-    services.authModule.onAuthStateChanged(
-      services.auth,
-      async (firebaseUser) => {
-        setAuthStatus(
-          firebaseUser
-            ? "Google вход подтвержден."
-            : "Firebase пока не видит Google пользователя.",
-        );
-        if (!firebaseUser) return;
-        const current = getUser();
-        const expectedId = `google:${firebaseUser.uid}`;
-        if (current.id === expectedId && current.signedIn) return;
-        await applyFirebaseGoogleUser(firebaseUser);
-      },
-    );
+    if (result?.user) await applyFirebaseGoogleUser(result.user);
   } catch (error) {
-    console.error(error);
-    toast(firebaseAuthErrorMessage(error));
-  }
-}
-
-async function checkFirebaseSession() {
-  try {
-    const services = await getFirebaseServices();
-    const firebaseUser = services.auth.currentUser;
-    if (!firebaseUser) {
-      setAuthStatus(`Firebase user пустой. ${authOriginHint()}`);
-      toast("Firebase user пустой. Google вход не завершился в этом браузере.");
-      return;
+    if (localStorage.getItem("sudokuPendingGoogleProfile")) {
+      localStorage.removeItem("sudokuPendingGoogleProfile");
+      toast(firebaseAuthErrorMessage(error));
     }
-    await applyFirebaseGoogleUser(firebaseUser);
-  } catch (error) {
-    console.error(error);
-    setAuthStatus(firebaseAuthErrorMessage(error));
-    toast(firebaseAuthErrorMessage(error));
   }
 }
 
 async function applyFirebaseGoogleUser(firebaseUser) {
-  const pending = JSON.parse(
-    localStorage.getItem("sudokuPendingGoogleProfile") || "{}",
-  );
+  let pending = {};
+  try {
+    pending = JSON.parse(localStorage.getItem("sudokuPendingGoogleProfile") || "{}") || {};
+  } catch {
+    // A stale or malformed pending profile does not block Google sign-in.
+  }
   localStorage.removeItem("sudokuPendingGoogleProfile");
   const user = profileFromFirebaseUser(firebaseUser, pending);
+  if (user.name.includes("@")) user.name = "Google Player";
   setAuthStatus(`Создаем профиль ${user.name}...`);
   saveUser(user);
   updateTopbar();
   toast("Вы вошли через Google.");
-  saveFirebaseProfile(user).then(() => {
-    setAuthStatus(`Профиль ${user.name} сохранен.`);
-  });
+  void saveFirebaseProfile(user);
   window.setTimeout(() => (location.href = "profile.html"), 700);
-}
-
-async function saveFirebaseProfile(user) {
-  try {
-    const services = await getFirebaseServices();
-    const { doc, setDoc, serverTimestamp } = services.firestoreModule;
-    await setDoc(
-      doc(services.db, "profiles", user.id),
-      {
-        id: user.id,
-        name: user.name,
-        city: user.city,
-        method: user.method,
-        email: user.email,
-        avatarId: user.avatarId,
-        pro: Boolean(user.pro),
-        proSource: user.proSource,
-        proTrialUntil: user.proTrialUntil,
-        invitedFriends: user.invitedFriends,
-        cleanNoHintPuzzles: user.cleanNoHintPuzzles,
-        xp: user.xp,
-        completedPuzzles: user.completedPuzzles,
-        dailyStats: user.dailyStats,
-        dailyHintUsage: user.dailyHintUsage,
-        dailyAiUsage: user.dailyAiUsage,
-        dailyPuzzlePlays: user.dailyPuzzlePlays,
-        lastStreakDate: user.lastStreakDate,
-        totalSeconds: user.totalSeconds,
-        completed: user.completed,
-        averageSeconds: user.averageSeconds,
-        streak: user.streak,
-        accuracy: user.accuracy,
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true },
-    );
-  } catch (error) {
-    console.warn("Firebase profile sync skipped:", error.message);
-  }
-}
-
-async function signInOrCreateEmailUser({ email, password }) {
-  const services = await getFirebaseServices();
-  try {
-    return await services.authModule.signInWithEmailAndPassword(
-      services.auth,
-      email,
-      password,
-    );
-  } catch (error) {
-    if (error?.code !== "auth/user-not-found" && error?.code !== "auth/invalid-credential") {
-      throw error;
-    }
-    return services.authModule.createUserWithEmailAndPassword(
-      services.auth,
-      email,
-      password,
-    );
-  }
-}
-
-async function saveFirebaseResult(result) {
-  try {
-    const services = await getFirebaseServices();
-    const { doc, setDoc, serverTimestamp } = services.firestoreModule;
-    const id = `${result.date}_${result.puzzleId}_${result.userId}`.replaceAll(
-      "/",
-      "_",
-    );
-    await setDoc(
-      doc(services.db, "dailyResults", id),
-      {
-        ...result,
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true },
-    );
-  } catch (error) {
-    console.warn("Firebase result sync skipped:", error.message);
-  }
-}
-
-async function loadFirebaseResults(date = todayKey()) {
-  try {
-    const services = await getFirebaseServices();
-    const { collection, getDocs, query, where } = services.firestoreModule;
-    const snapshot = await Promise.race([
-      getDocs(
-        query(collection(services.db, "dailyResults"), where("date", "==", date)),
-      ),
-      new Promise((_, reject) =>
-        window.setTimeout(() => reject(new Error("Leaderboard timeout")), 2500),
-      ),
-    ]);
-    return snapshot.docs.map((docItem) => docItem.data());
-  } catch (error) {
-    console.warn("Firebase leaderboard load skipped:", error.message);
-    return [];
-  }
 }
 
 function localResultsFromAccounts(date = null) {
@@ -834,6 +384,10 @@ function profileLeaderboardRows() {
 
 function updateTopbar() {
   const user = getUser();
+  if (!isValidAvatar(user.avatarId)) {
+    user.avatarId = "mint";
+    saveUser(user);
+  }
   const initials =
     AVATAR_LABELS[user.avatarId] ||
     user.name.trim().slice(0, 2).toUpperCase() ||
@@ -870,14 +424,16 @@ function injectLogoutButton(user = getUser()) {
 }
 
 async function logoutUser() {
-  try {
-    const services = await getFirebaseServices();
-    await services.authModule.signOut(services.auth);
-  } catch (error) {
-    console.warn("Firebase sign out skipped:", error.message);
+  if (getUser().firebaseUid) {
+    try {
+      const services = await getFirebaseServices();
+      await services.authModule.signOut(services.auth);
+    } catch {
+      toast("Не удалось выйти из Firebase. Попробуйте еще раз.");
+      return;
+    }
   }
-  localStorage.removeItem("sudokuUser");
-  localStorage.removeItem("sudokuCurrentAccountId");
+  clearActiveUser();
   updateTopbar();
   applyTheme("light");
   toast("Вы вышли из аккаунта.");
@@ -951,22 +507,7 @@ function toast(message) {
 function setAuthStatus(message) {
   const el = document.querySelector("[data-auth-status]");
   if (el) el.textContent = message;
-  localStorage.setItem("sudokuAuthDebug", message);
-}
 
-function authOriginHint() {
-  return `Текущий адрес: ${location.origin}. В Firebase Authorized domains должен быть ${location.hostname}.`;
-}
-
-function isFileMode() {
-  return location.protocol === "file:";
-}
-
-function redirectFileModeToLocalServer() {
-  if (!isFileMode()) return false;
-  const page = location.pathname.split("/").pop() || "index.html";
-  location.href = `http://127.0.0.1:5500/${page}`;
-  return true;
 }
 
 function formatTime(total) {
@@ -997,7 +538,15 @@ function cellPeersText(index) {
 }
 
 function coachExplanation(index, value) {
-  return `${cellName(index)} подходит цифра ${value}: в этой строке, колонке и квадрате 3x3 такой цифры еще нет, поэтому ход не создает конфликт. Лучший подход сейчас - сначала закрывать клетки с одним понятным кандидатом, а не угадывать.`;
+  const label = cellName(index);
+  const candidates = coachCandidates(index);
+  if (candidates.length === 1 && candidates[0] === value) {
+    return `${label}: ${value} — единственный кандидат после проверки строки, колонки и блока 3x3.`;
+  }
+  if (!candidates.includes(value)) {
+    return `${label}: в решении здесь ${value}. Сначала исправьте неверные цифры в строке, колонке или блоке 3x3.`;
+  }
+  return `${label}: в решении здесь ${value}. Соседние клетки оставляют несколько кандидатов. Поищите клетку с одним кандидатом или проверьте, где эта цифра еще может стоять в блоке.`;
 }
 
 function coachWeaknessSummary() {
@@ -1013,41 +562,12 @@ function coachWeaknessSummary() {
   return parts.join(" ");
 }
 
-function secondsFromTime(value) {
-  const [m, s] = value.split(":").map(Number);
-  return m * 60 + s;
-}
-
-function todayKey() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function dateKeyFromOffset(offsetDays) {
-  const date = new Date();
-  date.setDate(date.getDate() + offsetDays);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function updateDailyStreak(user, dayKey = todayKey()) {
-  if (user.lastStreakDate === dayKey) return user.streak || 1;
-  user.streak = user.lastStreakDate === dateKeyFromOffset(-1) ? (user.streak || 0) + 1 : 1;
-  user.lastStreakDate = dayKey;
-  return user.streak;
-}
-
 function monthDays() {
   const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const total = new Date(year, month + 1, 0).getDate();
-  return Array.from({ length: Math.min(30, total) }, (_, index) => {
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth();
+  const total = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return Array.from({ length: total }, (_, index) => {
     const day = index + 1;
     return {
       day,
@@ -1067,6 +587,8 @@ function loadPuzzle(puzzle) {
   }));
   state.notes = {};
   state.selected = null;
+  state.completed = false;
+  state.locked = false;
   state.seconds = 0;
   state.mistakes = 0;
   state.hintLog = [];
@@ -1077,18 +599,11 @@ function currentPuzzleForPage() {
   const params = new URLSearchParams(location.search);
   const level = params.get("level");
   const task = Number(params.get("task"));
-  if (level && PUZZLES[level]) {
-    const taskIndex =
-      Number.isInteger(task) && task >= 1 && task <= 50 ? task - 1 : 0;
-    return PUZZLES[level][taskIndex];
+  if (Object.hasOwn(DIFFICULTIES, level)) {
+    return createPuzzle(level, Number.isInteger(task) && task >= 1 && task <= 50 ? task : 1);
   }
   if (document.body.dataset.page === "daily") return dailyPuzzle();
-  return PUZZLES.medium[0];
-}
-
-function dailyPuzzle() {
-  const date = todayKey();
-  return createPuzzle("medium", 0, `daily:${date}`);
+  return createPuzzle("medium", 1);
 }
 
 function renderBoard() {
@@ -1139,6 +654,7 @@ function isRelated(a, b) {
 }
 
 function placeNumber(number) {
+  if (state.completed || state.locked) return;
   if (state.selected === null) {
     toast("Выберите клетку на поле.");
     return;
@@ -1165,7 +681,7 @@ function placeNumber(number) {
       tried: number,
       correct: cell.solution,
       at: state.seconds,
-      reason: `${cellName(state.selected)}: ${number} конфликтует с ${cellPeersText(state.selected)}. Правильная цифра здесь ${cell.solution}.`,
+      reason: `${cellName(state.selected)}: в решении ${cell.solution}. Проверьте ${cellPeersText(state.selected)}.`,
     });
     coach();
   }
@@ -1176,6 +692,7 @@ function placeNumber(number) {
 }
 
 function eraseCell() {
+  if (state.completed || state.locked) return;
   if (state.selected === null) return;
   const cell = state.board[state.selected];
   if (cell.given) return;
@@ -1186,6 +703,7 @@ function eraseCell() {
 }
 
 function hint() {
+  if (state.completed || state.locked) return;
   const user = getUser();
   const dayKey = todayKey();
   const usedToday = user.dailyHintUsage?.[dayKey] || 0;
@@ -1199,6 +717,7 @@ function hint() {
   );
   if (index === -1) return;
   const value = state.board[index].solution;
+  const explanation = coachExplanation(index, value);
   state.selected = index;
   user.dailyHintUsage = user.dailyHintUsage || {};
   user.dailyHintUsage[dayKey] = usedToday + 1;
@@ -1208,14 +727,14 @@ function hint() {
     cell: index,
     value,
     at: state.seconds,
-    explanation: coachExplanation(index, value),
+    explanation,
   });
   state.board[index].value = value;
   state.board[index].error = false;
   delete state.notes[index];
   renderBoard();
   if (isSolved()) completeGame();
-  showCoachMessage(coachExplanation(index, value));
+  showCoachMessage(explanation);
 }
 
 function coach() {
@@ -1242,34 +761,13 @@ function nextCoachCellIndex() {
   return state.board.findIndex((cell) => !cell.given && cell.value !== cell.solution);
 }
 
-function coachCandidateText(index) {
-  const row = Math.floor(index / 9);
-  const col = index % 9;
-  const rowValues = new Set();
-  const colValues = new Set();
-  const boxValues = new Set();
-  for (let i = 0; i < 9; i += 1) {
-    const rowValue = state.board[row * 9 + i].value;
-    const colValue = state.board[i * 9 + col].value;
-    if (rowValue) rowValues.add(String(rowValue));
-    if (colValue) colValues.add(String(colValue));
-  }
-  const boxRow = Math.floor(row / 3) * 3;
-  const boxCol = Math.floor(col / 3) * 3;
-  for (let r = boxRow; r < boxRow + 3; r += 1) {
-    for (let c = boxCol; c < boxCol + 3; c += 1) {
-      const value = state.board[r * 9 + c].value;
-      if (value) boxValues.add(String(value));
-    }
-  }
-  const candidates = [];
-  for (let n = 1; n <= 9; n += 1) {
-    const value = String(n);
-    if (!rowValues.has(value) && !colValues.has(value) && !boxValues.has(value)) {
-      candidates.push(value);
-    }
-  }
-  return candidates.join(", ") || "нет безопасных кандидатов";
+function coachCandidates(index) {
+  const used = new Set(
+    state.board.flatMap((cell, peer) =>
+      peer !== index && isRelated(index, peer) && cell.value ? [cell.value] : [],
+    ),
+  );
+  return [..."123456789"].filter((digit) => !used.has(digit));
 }
 
 function coachSmallHint() {
@@ -1280,12 +778,13 @@ function coachSmallHint() {
   }
   state.selected = index;
   showCoachMessage(
-    `Маленький намек: посмотрите на ${cellName(index)}. Безопасные кандидаты сейчас: ${coachCandidateText(index)}. Начните с проверки строки, потом колонки, затем блока 3x3.`,
+    `Маленький намек: посмотрите на ${cellName(index)}. Безопасные кандидаты сейчас: ${coachCandidates(index).join(", ") || "нет"}. Начните с проверки строки, потом колонки, затем блока 3x3.`,
   );
   renderBoard();
 }
 
 function coachExplainLogic() {
+  if (state.completed || state.locked) return;
   const index = nextCoachCellIndex();
   if (index === -1) {
     showCoachMessage("Ходов для разбора не осталось. Если поле не завершилось, где-то есть ошибка.");
@@ -1300,9 +799,7 @@ function coachExplainLogic() {
     mode: "logic",
     explanation: coachExplanation(index, value),
   });
-  showCoachMessage(
-    `${coachExplanation(index, value)} Почему этот подход лучший: он не угадывает ответ, а сначала отсекает невозможные цифры через строку, колонку и блок. Так вы быстрее находите одиночных кандидатов и меньше ошибаетесь.`,
-  );
+  showCoachMessage(coachExplanation(index, value));
   renderBoard();
 }
 
@@ -1314,78 +811,6 @@ function showCoachMessage(message) {
   const box = document.querySelector("[data-coach]");
   if (!box) return;
   box.textContent = message;
-}
-
-async function requestAiCoach(context) {
-  const endpoints =
-    location.protocol.startsWith("http") && location.hostname !== "127.0.0.1"
-      ? [AI_DEPLOYED_ENDPOINT, AI_COACH_ENDPOINT]
-      : [AI_COACH_ENDPOINT, AI_DEPLOYED_ENDPOINT];
-  let lastError = null;
-  for (const endpoint of endpoints) {
-    try {
-      return await requestAiEndpoint(endpoint, context);
-    } catch (error) {
-      lastError = error;
-    }
-  }
-  try {
-    return await requestGroqDirect(context);
-  } catch (error) {
-    throw error || lastError || new Error("AI unavailable");
-  }
-}
-
-async function requestAiEndpoint(endpoint, context) {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 28000);
-  try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      signal: controller.signal,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(context),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(data.error || "AI proxy unavailable");
-    }
-    return data.answer || "AI не вернул текст.";
-  } finally {
-    window.clearTimeout(timeout);
-  }
-}
-
-async function requestGroqDirect(context) {
-  const prompt = [
-    "You are Morning Sudoku Arena AI Coach.",
-    "Answer any user question clearly and helpfully.",
-    "If the question is about Sudoku, teach the logic step by step and avoid dumping the full solution unless asked.",
-    "Prefer Russian when the user writes Russian.",
-    "Be concise, practical, and friendly.",
-    "",
-    `User question: ${context.question || "Give a useful recommendation."}`,
-    "App/player context:",
-    JSON.stringify(context, null, 2).slice(0, 5000),
-  ].join("\n");
-  const response = await fetch(GROQ_DIRECT_API_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${GROQ_DIRECT_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: GROQ_DIRECT_MODEL,
-      messages: [{ role: "user", content: prompt }],
-      temperature: 0.65,
-      max_tokens: 800,
-    }),
-  });
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.error?.message || `Groq error ${response.status}`);
-  }
-  return data.choices?.[0]?.message?.content || "AI не вернул текст.";
 }
 
 function openAiCoachWindow() {
@@ -1402,8 +827,9 @@ function openAiCoachWindow() {
       <div class="coach-box" data-ai-answer>${escapeHtml(user.aiReviewLog?.[0]?.summary || "Спросите AI Coach о текущем уровне, ошибках или стратегии.")}</div>
       <div class="field">
         <label for="ai-question">Ваш вопрос</label>
-        <input id="ai-question" data-ai-question type="text" placeholder="Например: почему я ошибаюсь в блоках 3x3?">
+        <input id="ai-question" data-ai-question type="text" maxlength="800" placeholder="Например: почему я ошибаюсь в блоках 3x3?">
       </div>
+      <p>Вопрос и история ходов отправляются в Groq. Не вводите личные данные.</p>
       <div class="actions">
         <button class="button accent" type="button" data-ai-ask>Спросить AI</button>
         <button class="button secondary" type="button" data-ai-close>Закрыть</button>
@@ -1416,25 +842,49 @@ function openAiCoachWindow() {
 }
 
 async function askAiCoach(modal) {
-  const answer = modal.querySelector("[data-ai-answer]");
-  const question = modal.querySelector("[data-ai-question]").value.trim();
   const user = getUser();
-  const context = {
-    question,
-    currentPuzzle: state.currentPuzzle?.title || "unknown",
-    hints: state.hintLog,
-    mistakes: state.mistakeLog,
-    profileReview: user.aiReviewLog?.[0]?.summary || "",
-  };
-  if (!question) {
-    answer.textContent = "Напишите вопрос, и я разберу его через вашу историю ошибок и подсказок.";
+  const advice = coachWeaknessSummary();
+  const activity = { title: state.currentPuzzle?.title, hints: state.hintLog, mistakes: state.mistakeLog };
+  await submitCoach(
+    modal.querySelector("[data-ai-ask]"),
+    modal.querySelector("[data-ai-answer]"),
+    modal.querySelector("[data-ai-question]"),
+    buildCoachContext(modal.querySelector("[data-ai-question]").value, activity, user.aiReviewLog[0]?.summary),
+    advice,
+  );
+}
+
+async function submitCoach(button, output, input, context, advice, onUsage) {
+  if (button.disabled) return;
+  if (!context.question || context.question.length > 800) {
+    output.textContent = "Введите вопрос длиной от 1 до 800 символов.";
+    input.focus();
     return;
   }
-  answer.textContent = "AI думает...";
+  const user = getUser();
+  const day = todayKey();
+  if (!isProUser(user) && (user.dailyAiUsage[day] || 0) >= FREE_DAILY_AI_LIMIT) {
+    output.textContent = "Дневной лимит AI исчерпан. Встроенные подсказки доступны.";
+    return;
+  }
+  button.disabled = true;
+  output.textContent = "AI думает...";
   try {
-    answer.textContent = await requestAiCoach(context);
-  } catch (error) {
-    answer.textContent = `${coachWeaknessSummary()} Локальный AI proxy не запущен, поэтому сейчас работает встроенный Coach.`;
+    const result = await requestAiCoach(context, {
+      getToken: async () => {
+        const services = await verifiedSession(user);
+        return services?.auth.currentUser?.getIdToken();
+      },
+    });
+    output.textContent = result.answer || coachFallback(result.status, advice);
+    const current = getUser();
+    if (result.answer && current.id === user.id) {
+      current.dailyAiUsage[day] = (current.dailyAiUsage[day] || 0) + 1;
+      saveUser(current);
+      onUsage?.(current);
+    }
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -1442,7 +892,9 @@ function isSolved() {
   return state.board.every((cell) => cell.value === cell.solution);
 }
 
-async function completeGame() {
+function completeGame() {
+  if (state.completed || state.locked) return;
+  state.completed = true;
   window.clearInterval(state.timerId);
   const user = getUser();
   const playedSeconds = state.seconds;
@@ -1457,7 +909,7 @@ async function completeGame() {
     accuracy: solvedAccuracy,
     level: state.currentPuzzle.level,
   });
-  const dayKey = todayKey();
+  const dayKey = state.currentPuzzle.date || todayKey();
   const previousDay = user.dailyStats[dayKey] || {
     games: 0,
     completed: 0,
@@ -1488,12 +940,11 @@ async function completeGame() {
   user.aiReviewLog = user.aiReviewLog.slice(0, 20);
   user.totalSeconds += playedSeconds;
   user.averageSeconds = Math.round(user.totalSeconds / user.completed);
-  updateDailyStreak(user, dayKey);
+  updateDailyStreak(user);
   user.accuracy = Math.round(
     (user.accuracy * (user.completed - 1) + solvedAccuracy) / user.completed,
   );
   user.leaderboardRank = calculateRank(
-    user.averageSeconds,
     user.accuracy,
     user.completed,
   );
@@ -1545,25 +996,15 @@ async function completeGame() {
   };
   saveLocalResult(result);
   saveFirebaseProfile(user);
-  saveFirebaseResult(result);
+  saveFirebaseResult(result, user);
   updateTopbar();
   showWinModal({ user, solvedAccuracy, xpEarned, wasCompleted, earnedTrial });
 }
 
-function calculateRank(averageSeconds, accuracy, completed) {
+function calculateRank(accuracy, completed) {
   if (!completed) return 0;
   const penalty = accuracy < 95 ? 2 : 0;
   return Math.max(1, 1 + penalty);
-}
-
-function calculateScore({ seconds, mistakes, hints, accuracy, level }) {
-  const levelMultiplier = { easy: 1, medium: 1.35, hard: 1.8, expert: 2.25, master: 2.8 }[level] || 1;
-  const base = 220 * levelMultiplier;
-  const speedBonus = Math.max(0, 160 - seconds * 0.45);
-  const accuracyBonus = accuracy * 1.15;
-  const hintPenalty = hints * 35;
-  const mistakePenalty = mistakes * 28;
-  return Math.max(10, Math.round(base + speedBonus + accuracyBonus - hintPenalty - mistakePenalty));
 }
 
 function showWinModal({ user, solvedAccuracy, xpEarned, wasCompleted, earnedTrial = false }) {
@@ -1643,7 +1084,7 @@ function startTimer() {
 }
 
 function resetPuzzle() {
-  if (!state.currentPuzzle) return;
+  if (!state.currentPuzzle || state.locked) return;
   loadPuzzle(state.currentPuzzle);
   renderBoard();
   updateGameStats();
@@ -1656,8 +1097,13 @@ function initGame() {
   loadPuzzle(currentPuzzleForPage());
   const user = getUser();
   const isDaily = state.currentPuzzle?.id?.startsWith("daily:");
+  if (DIFFICULTIES[state.puzzleKey].pro && !isProUser(user)) {
+    location.replace("pro.html");
+    return;
+  }
   const dailyPlays = user.dailyPuzzlePlays?.[todayKey()] || 0;
   if (isDaily && !isProUser(user) && dailyPlays >= FREE_DAILY_PUZZLE_LIMIT) {
+    state.locked = true;
     showDailyLimitOverlay();
   }
   document.querySelectorAll("[data-number]").forEach((button) => {
@@ -1669,17 +1115,19 @@ function initGame() {
   document.querySelector("[data-coach-small]")?.addEventListener("click", coachSmallHint);
   document.querySelector("[data-coach-logic]")?.addEventListener("click", coachExplainLogic);
   document.querySelector("[data-coach-next]")?.addEventListener("click", coachNextMove);
+  document.querySelector("[data-coach-ai]")?.addEventListener("click", openAiCoachWindow);
   document.querySelector("[data-note]")?.addEventListener("click", (event) => {
     state.noteMode = !state.noteMode;
     event.currentTarget.classList.toggle("active", state.noteMode);
   });
   document.addEventListener("keydown", (event) => {
+    if (event.target.closest?.("input, textarea, [contenteditable]") || document.querySelector("[data-ai-window], [data-win-modal], [data-daily-limit]")) return;
     if (/^[1-9]$/.test(event.key)) placeNumber(event.key);
     if (event.key === "Backspace" || event.key === "Delete") eraseCell();
   });
   renderBoard();
   updateGameStats();
-  startTimer();
+  if (!state.locked) startTimer();
 }
 
 function showDailyLimitOverlay() {
@@ -1705,7 +1153,7 @@ function showDailyLimitOverlay() {
 function renderVisualBoard() {
   const board = document.querySelector("[data-visual-board]");
   if (!board) return;
-  const puzzle = PUZZLES.medium[0].puzzle;
+  const puzzle = createPuzzle("medium", 1).puzzle;
   board.innerHTML = "";
   puzzle.split("").forEach((value) => {
     const cell = document.createElement("div");
@@ -1721,9 +1169,7 @@ function renderDifficulties() {
   root.innerHTML = Object.entries(DIFFICULTIES)
     .map(
       ([key, meta]) => {
-        const completed = PUZZLES[key].filter((puzzle) =>
-          isPuzzleCompleted(user, puzzle),
-        ).length;
+        const completed = Object.keys(user.completedPuzzles).filter((id) => id.startsWith(`${key}-`)).length;
         const locked = meta.pro && !isProUser(user);
         return `
     <article class="card difficulty-card ${locked ? "locked" : ""}">
@@ -1762,30 +1208,28 @@ function renderDifficultyLevelPage() {
     `;
     return;
   }
-  const completed = PUZZLES[level].filter((puzzle) =>
-    isPuzzleCompleted(user, puzzle),
-  ).length;
-  const nextPuzzle =
-    PUZZLES[level].find((puzzle) => !isPuzzleCompleted(user, puzzle)) ||
-    PUZZLES[level][0];
+  const indexes = Array.from({ length: 50 }, (_, index) => index + 1);
+  const completed = indexes.filter((index) => user.completedPuzzles[`${level}-${index}`]).length;
   document.querySelectorAll("[data-level-title]").forEach((el) => {
     el.textContent = meta.title;
   });
   document.querySelectorAll("[data-level-summary]").forEach((el) => {
-    el.textContent = `${completed}/50 уровней пройдено · ${focusRank(user.xp)} · ${user.xp} XP`;
+    el.textContent = `${completed}/50 уровней пройдено · ${focusRank(user.xp)} · ${Number(user.xp) || 0} XP`;
   });
-  root.innerHTML = PUZZLES[level]
-    .map((puzzle) => {
-      const done = isPuzzleCompleted(user, puzzle);
+  root.innerHTML = indexes
+    .map((index) => {
+      const done = Boolean(user.completedPuzzles[`${level}-${index}`]);
       return `
-        <a class="level-tile ${done ? "done" : ""}" href="daily.html?level=${level}&task=${puzzle.index}" aria-label="${meta.title} уровень ${puzzle.index}">
-          <strong>${puzzle.index}</strong>
+        <a class="level-tile ${done ? "done" : ""}" href="daily.html?level=${level}&task=${index}" aria-label="${meta.title} уровень ${index}">
+          <strong>${index}</strong>
           <span>${done ? "Пройден" : "Новый"}</span>
         </a>
       `;
     })
     .join("");
 }
+
+let leaderboardRender = 0;
 
 async function renderLeaderboard() {
   const arenaRoot = document.querySelector("[data-leaderboard]");
@@ -1795,10 +1239,12 @@ async function renderLeaderboard() {
   if (dailyRoot) dailyRoot.innerHTML = `<p style="color: var(--muted);">Загружаем Daily...</p>`;
   const date = todayKey();
   const dateLabel = document.querySelector("[data-daily-date]");
-  if (dateLabel) dateLabel.textContent = new Date().toLocaleDateString("ru-RU");
+  if (dateLabel) dateLabel.textContent = new Date().toLocaleDateString("ru-RU", { timeZone: "UTC" });
   bindLeaderboardCityFilter();
   const city = selectedLeaderboardCity();
+  const render = ++leaderboardRender;
   const firebaseResults = await loadFirebaseResults(date);
+  if (render !== leaderboardRender) return;
   const localResults = getLocalResults();
   const accountResults = localResultsFromAccounts();
   const profileRows = profileLeaderboardRows();
@@ -1808,7 +1254,7 @@ async function renderLeaderboard() {
       [...firebaseResults, ...localResults].filter(
         (result) =>
           result.date === date &&
-          String(result.puzzleId || "").startsWith("daily:") &&
+          result.puzzleId === `daily:${date}:v2` &&
           cityMatches(result, city),
       ),
     );
@@ -1823,7 +1269,7 @@ async function renderLeaderboard() {
             <div style="color: var(--muted); font-size: 13px;">${escapeHtml(player.city || "Город не указан")}</div>
           </div>
           <strong>${formatTime(player.seconds || 0)}</strong>
-          <strong class="accuracy">${player.accuracy || 0}%</strong>
+          <strong class="accuracy">${Number(player.accuracy) || 0}%</strong>
         </div>
       `,
           )
@@ -1873,7 +1319,7 @@ async function renderLeaderboard() {
         <div style="color: var(--muted); font-size: 13px;">${escapeHtml(player.city)}</div>
       </div>
       <strong>${formatTime(player.seconds)}</strong>
-      <strong class="accuracy">${player.xp || 0}</strong>
+      <strong class="accuracy">${Number(player.xp) || 0}</strong>
     </div>
   `,
     )
@@ -1907,31 +1353,6 @@ function bindLeaderboardCityFilter() {
 
 function cityMatches(result, city) {
   return city === "all" || (result.city || "") === city;
-}
-
-function bestDailyRows(results) {
-  const byUser = new Map();
-  results.forEach((result) => {
-    if (!result.userId) return;
-    const previous = byUser.get(result.userId);
-    if (
-      !previous ||
-      (result.accuracy || 0) > (previous.accuracy || 0) ||
-      ((result.accuracy || 0) === (previous.accuracy || 0) &&
-        (result.hints || 0) < (previous.hints || 0)) ||
-      ((result.accuracy || 0) === (previous.accuracy || 0) &&
-        (result.hints || 0) === (previous.hints || 0) &&
-        (result.seconds || 0) < (previous.seconds || 0))
-    ) {
-      byUser.set(result.userId, result);
-    }
-  });
-  return [...byUser.values()].sort((a, b) => {
-    if ((b.accuracy || 0) !== (a.accuracy || 0)) return (b.accuracy || 0) - (a.accuracy || 0);
-    if ((a.hints || 0) !== (b.hints || 0)) return (a.hints || 0) - (b.hints || 0);
-    if ((a.seconds || 0) !== (b.seconds || 0)) return (a.seconds || 0) - (b.seconds || 0);
-    return (b.score || 0) - (a.score || 0);
-  });
 }
 
 function renderProfile() {
@@ -1994,7 +1415,7 @@ function renderProfile() {
     </section>
     ${profileAvatarPickerMarkup(user)}
     <section class="card" style="grid-column: 1 / -1;">
-      <h3>Календарь improvement на 30 дней</h3>
+      <h3>Календарь прогресса</h3>
       <div class="calendar">${calendar}</div>
       ${dayDetail}
     </section>
@@ -2031,60 +1452,34 @@ function renderProfile() {
 
 function renderAiCoachPage() {
   if (document.body.dataset.page !== "ai-coach") return;
-  const user = getUser();
-  const dayKey = todayKey();
-  const aiUsed = user.dailyAiUsage?.[dayKey] || 0;
   const limit = document.querySelector("[data-ai-limit]");
-  if (limit) {
+  const advice = document.querySelector("[data-ai-advice]");
+
+  function showUsage(user) {
+    if (!limit) return;
+    const left = Math.max(0, FREE_DAILY_AI_LIMIT - (user.dailyAiUsage[todayKey()] || 0));
     limit.innerHTML = isProUser(user)
       ? `<strong>Pro активен</strong><span>AI-сообщения без дневного лимита</span>`
-      : `<strong>${Math.max(0, FREE_DAILY_AI_LIMIT - aiUsed)} / ${FREE_DAILY_AI_LIMIT}</strong><span>бесплатных AI messages осталось сегодня</span><a href="pro.html">Открыть Pro</a>`;
+      : `<strong>${left} / ${FREE_DAILY_AI_LIMIT}</strong><span>бесплатных AI messages осталось сегодня</span><a href="pro.html">Открыть Pro</a>`;
   }
-  const advice = document.querySelector("[data-ai-advice]");
+
+  const user = getUser();
+  showUsage(user);
+  const review = user.aiReviewLog[0]?.summary;
   if (advice) {
-    const latest = user.aiReviewLog?.[0]?.summary;
     advice.innerHTML = `
       <strong>Последний разбор и советы</strong>
-      <span>${escapeHtml(latest || "После завершения уровня здесь появятся слабые стороны, советы и план тренировки.")}</span>
+      <span>${escapeHtml(review || "После завершения уровня здесь появятся слабые стороны, советы и план тренировки.")}</span>
     `;
   }
-  document.querySelector("[data-ai-ask-page]")?.addEventListener("click", async () => {
-    const answer = document.querySelector("[data-ai-answer]");
-    const question = document.querySelector("[data-ai-question]").value.trim();
-    if (!question) {
-      answer.textContent = "Напишите любой вопрос: про Sudoku, учебу, идеи, маркетинг или стратегию.";
-      return;
-    }
-    const freshUser = getUser();
-    const freshUsed = freshUser.dailyAiUsage?.[dayKey] || 0;
-    if (!isProUser(freshUser) && freshUsed >= FREE_DAILY_AI_LIMIT) {
-      answer.textContent = `Бесплатная версия дает ${FREE_DAILY_AI_LIMIT} AI-сообщения в день. Pro открывает безлимитный AI Coach, персональный план тренировок и глубокий разбор ошибок.`;
-      toast("AI лимит на сегодня закончился. Открываем Pro.");
-      window.setTimeout(() => (location.href = "pro.html"), 900);
-      return;
-    }
-    answer.textContent = "AI думает...";
-    try {
-      answer.textContent = await requestAiCoach({
-        question,
-        profileReview: user.aiReviewLog?.[0]?.summary || "",
-        completed: user.completed,
-        xp: user.xp,
-        streak: user.streak,
-        averageSeconds: user.averageSeconds,
-        accuracy: user.accuracy,
-        latestGame: user.aiReviewLog?.[0] || null,
-      });
-      freshUser.dailyAiUsage = freshUser.dailyAiUsage || {};
-      freshUser.dailyAiUsage[dayKey] = freshUsed + 1;
-      saveUser(freshUser);
-      if (limit && !isProUser(freshUser)) {
-        const left = Math.max(0, FREE_DAILY_AI_LIMIT - freshUser.dailyAiUsage[dayKey]);
-        limit.innerHTML = `<strong>${left} / ${FREE_DAILY_AI_LIMIT}</strong><span>бесплатных AI messages осталось сегодня</span><a href="pro.html">Открыть Pro</a>`;
-      }
-    } catch (error) {
-      answer.textContent = `AI не смог ответить: ${error.message}`;
-    }
+  const button = document.querySelector("[data-ai-ask-page]");
+  const output = document.querySelector("[data-ai-answer]");
+  const input = document.querySelector("[data-ai-question]");
+  button?.addEventListener("click", () => {
+    const latest = getUser().aiReviewLog[0];
+    const context = buildCoachContext(input.value, latest, latest?.summary);
+    const fallback = latest?.summary || "Начните с блока, в котором осталось меньше всего пустых клеток.";
+    void submitCoach(button, output, input, context, fallback, showUsage);
   });
 }
 
@@ -2098,15 +1493,6 @@ function initAuth() {
   const passwordInput = form.querySelector("#password");
   const submit = form.querySelector("[data-auth-submit]");
   const avatarInput = form.querySelector("[data-avatar-input]");
-
-  if (isFileMode()) {
-    setAuthStatus(
-      "Google/Firebase не работает через file://. Откройте http://127.0.0.1:8001/login.html",
-    );
-    submit.disabled = true;
-    submit.textContent = "Откройте через локальный сервер";
-    return;
-  }
 
   function setMethod(method) {
     methodInput.value = method;
@@ -2145,7 +1531,7 @@ function initAuth() {
 
   setMethod(methodInput.value);
   setAuthStatus(
-    localStorage.getItem("sudokuAuthDebug") || "Подключаем Firebase Auth...",
+    "Подключаем Firebase Auth...",
   );
   getFirebaseServices()
     .then(() => {
@@ -2154,7 +1540,6 @@ function initAuth() {
       if (methodInput.value === "google") setMethod("google");
     })
     .catch((error) => {
-      console.error(error);
       if (methodInput.value === "google") {
         submit.disabled = true;
         submit.textContent = "Google недоступен";
@@ -2169,7 +1554,11 @@ function initAuth() {
     const method = data.get("method").toString();
     const email = data.get("email").toString().trim().toLowerCase();
     const password = data.get("password").toString();
-    const name = data.get("name").toString().trim();
+    const name = data.get("name").toString().trim().slice(0, 40);
+    if (!name || name.includes("@")) {
+      toast("Введите публичное имя без адреса электронной почты.");
+      return;
+    }
     const city = data.get("city").toString();
     const avatarId = data.get("avatarId").toString();
     const accounts = getAccounts();
@@ -2202,7 +1591,7 @@ function initAuth() {
         setAuthStatus("Запускаем redirect в Google...");
         await signInWithGoogleProfile({ name, city, avatarId });
       } catch (error) {
-        console.error(error);
+        localStorage.removeItem("sudokuPendingGoogleProfile");
         setAuthStatus(firebaseAuthErrorMessage(error));
         toast(firebaseAuthErrorMessage(error));
         submit.disabled = false;
@@ -2211,6 +1600,15 @@ function initAuth() {
       return;
     }
 
+    if (method === "guest" && getUser().firebaseUid) {
+      try {
+        const services = await getFirebaseServices();
+        await services.authModule.signOut(services.auth);
+      } catch {
+        toast("Не удалось завершить предыдущий сеанс. Попробуйте еще раз.");
+        return;
+      }
+    }
     let firebaseEmailUser = null;
     if (method === "email") {
       try {
@@ -2219,8 +1617,7 @@ function initAuth() {
         const credential = await signInOrCreateEmailUser({ email, password });
         firebaseEmailUser = credential.user;
       } catch (error) {
-        console.error(error);
-        toast(firebaseAuthErrorMessage(error));
+          toast(firebaseAuthErrorMessage(error));
         submit.disabled = false;
         setMethod("email");
         return;
@@ -2248,7 +1645,6 @@ function initAuth() {
     user.avatarId = avatarId;
     user.signedIn = true;
     if (firebaseEmailUser) user.firebaseUid = firebaseEmailUser.uid;
-    if (method === "email") user.password = password;
     saveUser(user);
     saveFirebaseProfile(user);
     updateTopbar();
@@ -2269,16 +1665,9 @@ function initProButtons() {
   });
 }
 
-function activatePro(user = getUser(), message = "Pro активирован.") {
-  user.pro = true;
-  saveUser(user);
-  saveFirebaseProfile(user);
-  updateTopbar();
-  toast(message);
-}
-
 function boot() {
-  if (redirectFileModeToLocalServer()) return;
+  purgeLegacyPasswords();
+  localStorage.removeItem("sudokuAuthDebug");
   injectThemeToggle();
   applyTheme();
   updateTopbar();
@@ -2291,7 +1680,7 @@ function boot() {
   renderEarnProBlocks();
   renderAiCoachPage();
   initAuth();
-  finishGoogleRedirectIfNeeded();
+  void finishGoogleRedirectIfNeeded();
   initGame();
   initProButtons();
 }

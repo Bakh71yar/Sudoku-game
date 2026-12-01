@@ -1,8 +1,16 @@
 {
-  "scripts": {
-    "ai": "node ai-server.js"
+  "name": "morning-sudoku-arena",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.12.0"
   },
-  "dependencies": {
-    "firebase": "^12.13.0"
+  "scripts": {
+    "start": "node ai-server.js",
+    "ai": "npm start",
+    "test": "node --test",
+    "check": "node scripts/check.js && npm test",
+    "test:http": "node scripts/check-http.js"
   }
 }

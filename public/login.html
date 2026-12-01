@@ -69,6 +69,7 @@
             <input
               id="email"
               name="email"
+              autocomplete="username"
               type="email"
               placeholder="player@example.com"
             />
@@ -79,6 +80,7 @@
             <input
               id="password"
               name="password"
+              autocomplete="current-password"
               type="password"
               placeholder="Минимум 6 символов"
             />
@@ -89,6 +91,7 @@
             <input
               id="name"
               name="name"
+              maxlength="40"
               type="text"
               placeholder="Например, LogicMaster"
               required
@@ -165,6 +168,6 @@
         </form>
       </main>
     </div>
-    <script src="app.js"></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>
