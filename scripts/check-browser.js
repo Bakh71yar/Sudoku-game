@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
+import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
@@ -11,12 +12,36 @@ import { createPuzzle, dailyPuzzle } from "../public/js/sudoku.js";
 const scratch = await mkdtemp(join(tmpdir(), "sudoku-browser-"));
 const servers = [];
 const errors = [];
-const authOrigin = "http://127.0.0.1:9099";
-const firestoreOrigin = "http://127.0.0.1:8080";
 const firebase = {
   apiKey: "AIza" + "T".repeat(35), authDomain: "demo-sudoku.firebaseapp.com",
   projectId: "demo-sudoku", appId: "1:123:web:abc",
 };
+
+// Forward same-origin emulator requests without buffering Firestore streams.
+function browserEmulatorProxy(appPort) {
+  return createServer((incoming, outgoing) => {
+    const path = new URL(incoming.url, "http://127.0.0.1").pathname;
+    let port = appPort;
+    if (/^\/(?:identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|emulator)\//.test(path)) {
+      port = 9099;
+    } else if (path.startsWith("/google.firestore.v1.Firestore/") || path.startsWith("/v1/projects/demo-sudoku/")) {
+      port = 8080;
+    }
+    const upstream = request({
+      hostname: "127.0.0.1", port, path: incoming.url,
+      method: incoming.method, headers: incoming.headers,
+    }, (response) => {
+      outgoing.writeHead(response.statusCode, response.headers);
+      response.pipe(outgoing);
+    });
+    upstream.on("error", () => {
+      if (!outgoing.headersSent) outgoing.writeHead(502);
+      outgoing.end();
+    });
+    outgoing.on("close", () => upstream.destroy());
+    incoming.pipe(upstream);
+  });
+}
 
 async function startServer(port, config) {
   const child = spawn(process.execPath, [resolve("ai-server.js")], {
@@ -41,7 +66,6 @@ async function setupContext(browser, base, useEmulators) {
     if (useEmulators && url.origin === "https://www.gstatic.com" && url.pathname.startsWith("/firebasejs/")) {
       return route.continue();
     }
-    if (useEmulators && [authOrigin, firestoreOrigin].includes(url.origin)) return route.continue();
     if (url.origin !== base) return route.abort();
 
     // Connect the actual browser SDK to demo emulators without shipping test
@@ -54,21 +78,13 @@ async function setupContext(browser, base, useEmulators) {
       assert.ok(source.includes(auth) && source.includes(firestore), "Firebase startup changed");
       const body = source.replace(auth, [
         auth,
-        'authModule.connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });',
+        "authModule.connectAuthEmulator(auth, location.origin, { disableWarnings: true });",
         "const db = firestoreModule.getFirestore(app);",
-        'firestoreModule.connectFirestoreEmulator(db, "127.0.0.1", 8080);',
+        "firestoreModule.connectFirestoreEmulator(db, location.hostname, Number(location.port));",
       ].join("\n")).replace(firestore, "db");
       const headers = response.headers();
       delete headers["content-length"];
       return route.fulfill({ response, headers, body });
-    }
-    if (useEmulators && request.resourceType() === "document") {
-      const response = await route.fetch();
-      const headers = response.headers();
-      headers["content-security-policy"] = headers["content-security-policy"]
-        .replace(/connect-src ([^;]+)/, "connect-src $1 " + authOrigin + " " + firestoreOrigin)
-        .replace(/frame-src ([^;]+)/, "frame-src $1 " + authOrigin);
-      return route.fulfill({ response, headers });
     }
     return route.continue();
   });
@@ -184,7 +200,7 @@ async function checkEmail(browser, base, daily) {
   await page.locator("[data-auth-submit]:enabled").waitFor();
   const email = randomUUID() + "@example.test";
   const password = randomUUID();
-  const name = "<b>Browser Tester</b>";
+  const name = "<b>Browser " + email.slice(0, 8) + "</b>";
   await fillEmailForm(page, email, password, name);
   await page.waitForURL("**/profile.html");
   await visibleText(page.locator("[data-profile] h3").first(), name);
@@ -194,7 +210,7 @@ async function checkEmail(browser, base, daily) {
   await page.goto(base + "/daily.html");
   await checkGrid(page, daily);
   const cloudWrite = page.waitForResponse((response) =>
-    response.url().startsWith(firestoreOrigin) && /documents:commit/i.test(response.url()));
+    response.url().startsWith(base) && /documents:commit/i.test(response.url()));
   await solve(page, daily);
   assert.equal((await cloudWrite).status(), 200);
   const reader = await setupContext(browser, base, true);
@@ -217,7 +233,7 @@ async function checkEmail(browser, base, daily) {
   await cell(page, empty).click();
   await page.keyboard.press(daily.solution[empty] === "1" ? "2" : "1");
   const cloudRead = page.waitForResponse((response) =>
-    response.url().startsWith(firestoreOrigin) && /documents:batchGet/i.test(response.url()));
+    response.url().startsWith(base) && /documents:batchGet/i.test(response.url()));
   await solve(page, daily);
   assert.equal((await cloudRead).status(), 200);
   await ranking.reload();
@@ -245,16 +261,21 @@ async function checkEmail(browser, base, daily) {
 }
 
 let browser;
+const proxy = browserEmulatorProxy(18790);
 try {
   const local = await startServer(18789, "");
-  const isolated = await startServer(18790, JSON.stringify(firebase));
+  await startServer(18790, JSON.stringify(firebase));
+  proxy.listen(18791, "127.0.0.1");
+  await once(proxy, "listening");
   browser = await chromium.launch({ executablePath: process.env.SUDOKU_CHROMIUM });
   const daily = dailyPuzzle();
   await checkGuest(browser, local, daily);
-  await checkEmail(browser, isolated, daily);
+  await checkEmail(browser, "http://127.0.0.1:18791", daily);
   assert.deepEqual(errors, [], "no unhandled browser exceptions");
 } finally {
   await browser?.close();
+  proxy.closeAllConnections();
+  await new Promise((resolve) => proxy.close(resolve));
   await Promise.all(servers.map(async (server) => {
     if (server.exitCode !== null || server.signalCode !== null) return;
     server.kill();
