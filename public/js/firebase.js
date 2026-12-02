@@ -1,4 +1,4 @@
-import { todayKey } from "./progress.js";
+import { compareDailyPerformance, todayKey } from "./progress.js";
 
 let servicesPromise;
 
@@ -14,7 +14,7 @@ async function initializeServices() {
   const response = await fetch("/api/config", { signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new Error("Firebase configuration unavailable");
   const { firebase } = await response.json();
-  if (!firebase) throw new Error("Firebase is not configured");
+  if (!firebase) throw Object.assign(new Error("Firebase is not configured"), { code: "app/firebase-unconfigured" });
 
   const [appModule, authModule, firestoreModule] = await Promise.all([
     import("https://www.gstatic.com/firebasejs/10.12.4/firebase-app.js"),
@@ -92,10 +92,11 @@ export async function saveFirebaseResult(result, user) {
   try {
     const services = await verifiedSession(user);
     if (!services) return;
-    const { doc, setDoc, serverTimestamp } = services.firestoreModule;
+    const { doc, runTransaction, setDoc, serverTimestamp } = services.firestoreModule;
     const userId = `${user.method}:${user.firebaseUid}`;
     const id = `${result.date}_${result.puzzleId}_${userId}`;
-    await setDoc(doc(services.db, "leaderboardResults", id), {
+    const reference = doc(services.db, "leaderboardResults", id);
+    const fields = {
       userId,
       name: result.name,
       city: result.city,
@@ -109,7 +110,17 @@ export async function saveFirebaseResult(result, user) {
       xp: result.xp,
       score: result.score,
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (result.puzzleId.startsWith("daily:")) {
+      await runTransaction(services.db, async (transaction) => {
+        const previous = await transaction.get(reference);
+        if (!previous.exists() || compareDailyPerformance(result, previous.data()) < 0) {
+          transaction.set(reference, fields);
+        }
+      });
+    } else {
+      await setDoc(reference, fields);
+    }
   } catch {
     console.warn("Firebase leaderboard sync unavailable.");
   }

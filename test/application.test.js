@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildCoachContext, coachFallback, requestAiCoach } from "../public/js/coach.js";
 import { bestDailyRows, calculateScore, todayKey, updateDailyStreak } from "../public/js/progress.js";
-import { getUser, purgeLegacyPasswords, saveUser } from "../public/js/storage.js";
+import { getLocalResults, getUser, purgeLegacyPasswords, saveLocalResult, saveUser } from "../public/js/storage.js";
+import { firebaseConfig } from "../server/config.js";
 
 test("legacy password cleanup keeps profiles and leaves unrelated values untouched", () => {
   const local = new Map([
@@ -62,6 +63,32 @@ test("daily ranking keeps each player's best accuracy, hint count and time", () 
     { userId: "c", accuracy: 100, hints: 0, seconds: 33 },
   ];
   assert.deepEqual(bestDailyRows(rows), [rows[4], rows[3], rows[0]]);
+});
+
+test("daily replays preserve the best stored result while practice keeps the latest", (t) => {
+  const local = new Map();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: { getItem: (key) => local.get(key), setItem: (key, value) => local.set(key, value) },
+  });
+  t.after(() => { delete globalThis.localStorage; });
+  const clean = { userId: "guest:one", date: "2024-02-29", puzzleId: "daily:2024-02-29:v2", accuracy: 100, hints: 0, seconds: 40 };
+  saveLocalResult(clean);
+  saveLocalResult({ ...clean, accuracy: 95, seconds: 20 });
+  assert.deepEqual(getLocalResults(), [clean]);
+  const improved = { ...clean, seconds: 30 };
+  saveLocalResult(improved);
+  const practice = { ...clean, puzzleId: "medium-1", accuracy: 95 };
+  saveLocalResult({ ...practice, accuracy: 100 });
+  saveLocalResult(practice);
+  assert.deepEqual(getLocalResults(), [improved, practice]);
+});
+
+test("invalid Firebase configuration never exports server credentials or prevents local mode", () => {
+  const web = { apiKey: `AIza${"T".repeat(35)}`, authDomain: "demo-sudoku.firebaseapp.com", projectId: "demo-sudoku", appId: "1:123:web:abc" };
+  assert.equal(firebaseConfig("invalid JSON"), null);
+  assert.equal(firebaseConfig(JSON.stringify({ ...web, apiKey: "provider-secret-fixture" })), null);
+  assert.deepEqual(firebaseConfig(JSON.stringify({ ...web, privateKey: "omitted" })), web);
 });
 
 test("Coach context sends only recent moves and selected fields", () => {

@@ -1,3 +1,5 @@
+import { compareDailyPerformance } from "./progress.js";
+
 function createBlankStats() {
   return {
     totalSeconds: 0,
@@ -154,8 +156,13 @@ export function getLocalResults() {
 }
 
 export function saveLocalResult(result) {
-  const results = getLocalResults().filter((item) =>
-    item.userId !== result.userId || item.date !== result.date || item.puzzleId !== result.puzzleId);
-  results.push(result);
+  let best = result;
+  const isDaily = result.puzzleId?.startsWith("daily:");
+  const results = getLocalResults().filter((item) => {
+    if (item.userId !== result.userId || item.date !== result.date || item.puzzleId !== result.puzzleId) return true;
+    if (isDaily && compareDailyPerformance(item, best) <= 0) best = item;
+    return false;
+  });
+  results.push(best);
   localStorage.setItem("sudokuResults", JSON.stringify(results));
 }

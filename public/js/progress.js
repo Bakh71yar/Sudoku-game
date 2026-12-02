@@ -8,29 +8,22 @@ export function calculateScore({ seconds, mistakes, hints, accuracy, level }) {
   return Math.max(10, Math.round(base + speedBonus + accuracyBonus - hintPenalty - mistakePenalty));
 }
 
+export function compareDailyPerformance(a, b) {
+  return (b.accuracy || 0) - (a.accuracy || 0)
+    || (a.hints || 0) - (b.hints || 0)
+    || (a.seconds || 0) - (b.seconds || 0);
+}
+
 export function bestDailyRows(results) {
   const byUser = new Map();
   results.forEach((result) => {
     if (!result.userId) return;
     const previous = byUser.get(result.userId);
-    if (
-      !previous ||
-      (result.accuracy || 0) > (previous.accuracy || 0) ||
-      ((result.accuracy || 0) === (previous.accuracy || 0) &&
-        (result.hints || 0) < (previous.hints || 0)) ||
-      ((result.accuracy || 0) === (previous.accuracy || 0) &&
-        (result.hints || 0) === (previous.hints || 0) &&
-        (result.seconds || 0) < (previous.seconds || 0))
-    ) {
+    if (!previous || compareDailyPerformance(result, previous) < 0) {
       byUser.set(result.userId, result);
     }
   });
-  return [...byUser.values()].sort((a, b) => {
-    if ((b.accuracy || 0) !== (a.accuracy || 0)) return (b.accuracy || 0) - (a.accuracy || 0);
-    if ((a.hints || 0) !== (b.hints || 0)) return (a.hints || 0) - (b.hints || 0);
-    if ((a.seconds || 0) !== (b.seconds || 0)) return (a.seconds || 0) - (b.seconds || 0);
-    return (b.score || 0) - (a.score || 0);
-  });
+  return [...byUser.values()].sort((a, b) => compareDailyPerformance(a, b) || (b.score || 0) - (a.score || 0));
 }
 
 

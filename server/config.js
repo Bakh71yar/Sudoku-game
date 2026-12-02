@@ -2,10 +2,18 @@ const fields = ["apiKey", "authDomain", "projectId", "appId"];
 
 export function firebaseConfig(raw) {
   if (!raw) return null;
-  const value = JSON.parse(raw);
-  if (!fields.every((field) => typeof value?.[field] === "string" && value[field].trim())) {
-    throw new Error("FIREBASE_WEB_CONFIG requires apiKey, authDomain, projectId and appId");
+  let value;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
   }
+  if (!fields.every((field) => typeof value?.[field] === "string" && value[field].trim())) return null;
+  // Only publish Firebase web config. A provider secret pasted here must stay server-side.
+  if (!/^AIza[\w-]{35}$/.test(value.apiKey)
+    || !/^[a-z0-9][a-z0-9.-]*$/i.test(value.authDomain)
+    || !/^[a-z][a-z0-9-]+$/.test(value.projectId)
+    || !/^1:\d+:web:[a-f0-9]+$/i.test(value.appId)) return null;
   return Object.fromEntries(fields.map((field) => [field, value[field]]));
 }
 

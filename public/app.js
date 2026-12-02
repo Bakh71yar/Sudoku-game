@@ -1540,6 +1540,14 @@ function initAuth() {
       if (methodInput.value === "google") setMethod("google");
     })
     .catch((error) => {
+      if (error?.code === "app/firebase-unconfigured") {
+        form.querySelectorAll('[data-auth-method="google"], [data-auth-method="email"]').forEach((button) => {
+          button.disabled = true;
+        });
+        setMethod("guest");
+        setAuthStatus("Локальный режим. Вход доступен как гость.");
+        return;
+      }
       if (methodInput.value === "google") {
         submit.disabled = true;
         submit.textContent = "Google недоступен";

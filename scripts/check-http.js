@@ -9,7 +9,7 @@ const cwd = await mkdtemp(join(tmpdir(), "sudoku-http-"));
 const port = 18787;
 const server = spawn(process.execPath, [resolve("ai-server.js")], {
   cwd,
-  env: { ...process.env, PORT: String(port), FIREBASE_WEB_CONFIG: "", GROQ_API_KEY: "" },
+  env: { ...process.env, PORT: String(port), FIREBASE_WEB_CONFIG: "invalid configuration fixture", GROQ_API_KEY: "" },
   stdio: ["ignore", "pipe", "inherit"],
 });
 

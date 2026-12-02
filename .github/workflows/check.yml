@@ -19,7 +19,7 @@ jobs:
       - run: npm run test:http
   firebase-emulators:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,4 +31,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: npm exec --yes --package=firebase-tools@15.21.0 -- firebase emulators:exec --non-interactive --only auth,firestore --project demo-sudoku 'node scripts/check-firestore.js'
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.58.2
+      - run: npm exec -- playwright install --with-deps chromium
+      - run: npm exec --yes --package=firebase-tools@15.21.0 -- firebase emulators:exec --non-interactive --only auth,firestore --project demo-sudoku 'node scripts/check-firestore.js && node scripts/check-browser.js'
