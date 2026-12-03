@@ -166,7 +166,7 @@ async function checkGuest(browser, base, daily) {
   await page.keyboard.press("Backspace");
   assert.equal(await cell(page, first).textContent(), "");
   await page.locator("[data-coach-small]").click();
-  await visibleText(page.locator("[data-coach]"), /Маленький намек/);
+  await visibleText(page.locator("[data-coach]"), /Small hint/);
   await page.locator("[data-coach-logic]").click();
   await page.locator("[data-coach-next]").click();
   assert.equal(await cell(page, first).textContent(), practice.solution[first]);
@@ -187,7 +187,9 @@ async function checkGuest(browser, base, daily) {
   await dailyRows.waitFor({ state: "detached" });
   await page.locator("[data-city-filter]").selectOption("Алматы");
   await visibleText(dailyRows, "Browser Guest");
-  await askCoach(page, base, /Войдите через Google или email/);
+  await visibleText(dailyRows, "Almaty");
+  await visibleText(page.locator("[data-city-label]"), "Top players in Almaty");
+  await askCoach(page, base, /Sign in with Google or email/);
   assert.equal(coachCalls, 0);
   await context.close();
   console.log("Browser: guest sign-in, practice controls, Daily completion and lock, city filter, and guest Coach fallback passed.");
@@ -242,7 +244,7 @@ async function checkEmail(browser, base, daily) {
   assert.equal(localAccuracy, 100);
 
   const coachResponse = page.waitForResponse((response) => response.url() === base + "/api/coach");
-  await askCoach(page, base, /AI сейчас недоступен/);
+  await askCoach(page, base, /AI Coach is unavailable/);
   const response = await coachResponse;
   assert.equal(response.status(), 503);
   assert.match((await response.request().allHeaders()).authorization, /^Bearer [\w.-]+$/);
@@ -250,7 +252,7 @@ async function checkEmail(browser, base, daily) {
   await page.locator("[data-logout]").click();
   await page.waitForURL("**/login.html");
   await fillEmailForm(page, email, password + "wrong", name);
-  await visibleText(page.locator(".toast"), /Неверная почта или пароль/);
+  await visibleText(page.locator(".toast"), /Incorrect email or password/);
   assert.match(page.url(), /login\.html$/);
   await fillEmailForm(page, email, password, name);
   await page.waitForURL("**/profile.html");

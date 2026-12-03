@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,46 +13,46 @@
           <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span>
           <span>Morning Sudoku Arena</span>
         </a>
-        <nav class="nav" aria-label="Главная навигация">
-          <a href="index.html">Главная</a>
+        <nav class="nav" aria-label="Main navigation">
+          <a href="index.html">Home</a>
           <a href="daily.html">Daily</a>
-          <a href="difficulties.html">Уровни</a>
+          <a href="difficulties.html">Difficulties</a>
           <a href="ai-coach.html">AI Coach</a>
           <a href="leaderboard.html">Leaderboard</a>
         </nav>
         <a class="profile-button" href="login.html">
           <span class="avatar" data-user-initials>U</span>
-          <span data-user-name>Профиль</span>
+          <span data-user-name>Profile</span>
         </a>
       </header>
 
       <main class="section">
         <div class="page-head">
           <div>
-            <p class="eyebrow">Персональный тренер</p>
+            <p class="eyebrow">Personal coach</p>
             <h2>AI Coach</h2>
-            <p>Разбирает ваши подсказки, ошибки и помогает выбрать стратегию для тяжелых задач.</p>
+            <p>Review your hints and mistakes and find strategies for harder puzzles.</p>
           </div>
-          <a class="button accent" href="difficulties.html">К уровням</a>
+          <a class="button accent" href="difficulties.html">Browse difficulties</a>
         </div>
 
         <section class="grid two">
           <article class="card">
-            <h3>Спросить AI</h3>
+            <h3>Ask the coach</h3>
             <div class="limit-strip" data-ai-limit></div>
-            <div class="coach-box coach-advice" data-ai-advice>После первой игры здесь появится последний разбор и советы.</div>
+            <div class="coach-box coach-advice" data-ai-advice>Your latest review and tips will appear here after your first game.</div>
             <div class="field">
-              <label for="ai-question-page">Вопрос</label>
-              <textarea id="ai-question-page" data-ai-question maxlength="800" rows="4" placeholder="Например: как мне решать сложные блоки быстрее? Или задай любой другой вопрос."></textarea>
+              <label for="ai-question-page">Question</label>
+              <textarea id="ai-question-page" data-ai-question maxlength="800" rows="4" placeholder="For example, how can I solve tricky boxes faster?"></textarea>
             </div>
             <div class="ai-question-actions">
-              <p>Вопрос и история ходов отправляются в Groq. Не вводите личные данные.</p>
-          <button class="button accent" type="button" data-ai-ask-page>Спросить AI</button>
+              <p>Your question and move history may be sent to Groq. Avoid entering personal information.</p>
+          <button class="button accent" type="button" data-ai-ask-page>Ask the coach</button>
             </div>
           </article>
           <article class="card ai-answer-card">
-            <h3>Ответ AI</h3>
-            <p class="coach-box ai-answer-box" data-ai-answer>Напишите вопрос и нажмите “Спросить AI”. Ответ появится здесь.</p>
+            <h3>Coach answer</h3>
+            <p class="coach-box ai-answer-box" data-ai-answer>Enter a question and select Ask the coach to see a reply here.</p>
           </article>
         </section>
       </main>

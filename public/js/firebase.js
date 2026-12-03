@@ -23,6 +23,7 @@ async function initializeServices() {
   ]);
   const app = appModule.getApps()[0] || appModule.initializeApp(firebase);
   const auth = authModule.getAuth(app);
+  auth.languageCode = "en";
   await authModule.setPersistence(auth, authModule.browserLocalPersistence);
   const provider = new authModule.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });

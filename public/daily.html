@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,25 +13,25 @@
           <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span>
           <span>Morning Sudoku Arena</span>
         </a>
-        <nav class="nav" aria-label="Главная навигация">
-          <a href="index.html">Главная</a>
+        <nav class="nav" aria-label="Main navigation">
+          <a href="index.html">Home</a>
           <a href="daily.html">Daily</a>
-          <a href="difficulties.html">Уровни</a>
+          <a href="difficulties.html">Difficulties</a>
           <a href="ai-coach.html">AI Coach</a>
           <a href="leaderboard.html">Leaderboard</a>
         </nav>
         <a class="profile-button" href="login.html">
           <span class="avatar" data-user-initials>U</span>
-          <span data-user-name>Профиль</span>
+          <span data-user-name>Profile</span>
         </a>
       </header>
 
       <main class="section">
         <div class="page-head">
           <div>
-            <p class="eyebrow">Challenge дня</p>
-            <h2>Один puzzle для всех игроков</h2>
-            <p>Результат влияет на streak, профиль и место в городском рейтинге.</p>
+            <p class="eyebrow">Daily Challenge</p>
+            <h2>One puzzle for everyone</h2>
+            <p>Your result counts toward your streak, profile stats, and city ranking.</p>
           </div>
           <button class="button secondary" type="button" data-pro>Upgrade to Pro</button>
         </div>
@@ -39,12 +39,12 @@
         <div class="game-layout">
           <section class="panel game-panel">
             <div class="game-stats">
-              <div class="stat-pill"><span>Время</span><strong data-timer>00:00</strong></div>
-              <div class="stat-pill"><span>Ошибки</span><strong data-mistakes>0</strong></div>
-              <div class="stat-pill"><span>Уровень</span><strong data-level>Средний</strong></div>
+              <div class="stat-pill"><span>Time</span><strong data-timer>00:00</strong></div>
+              <div class="stat-pill"><span>Mistakes</span><strong data-mistakes>0</strong></div>
+              <div class="stat-pill"><span>Difficulty</span><strong data-level>Medium</strong></div>
             </div>
-            <div class="sudoku-board" data-sudoku-board aria-label="Игровое поле Sudoku"></div>
-            <div class="number-pad" aria-label="Цифры">
+            <div class="sudoku-board" data-sudoku-board aria-label="Sudoku board"></div>
+            <div class="number-pad" aria-label="Number controls">
               <button type="button" data-number="1">1</button>
               <button type="button" data-number="2">2</button>
               <button type="button" data-number="3">3</button>
@@ -65,16 +65,16 @@
 
           <aside class="card">
             <h3>AI Coach</h3>
-            <p class="coach-box" data-coach>Выберите клетку и нажмите Hint: AI Coach объяснит, почему число подходит, и запомнит подсказки для разбора после игры.</p>
-            <div class="coach-actions" aria-label="AI Coach режимы помощи">
-              <button type="button" data-coach-small>Маленький намек</button>
-              <button type="button" data-coach-logic>Объяснить логику</button>
-              <button type="button" data-coach-next>Следующий ход</button>
-              <button type="button" data-coach-ai>Спросить AI Coach</button>
+            <p class="coach-box" data-coach>Select a cell and use Hint to see why a number fits. The coach keeps track of hints for your post-game review.</p>
+            <div class="coach-actions" aria-label="Coach help options">
+              <button type="button" data-coach-small>Small hint</button>
+              <button type="button" data-coach-logic>Explain the logic</button>
+              <button type="button" data-coach-next>Next move</button>
+              <button type="button" data-coach-ai>Ask AI Coach</button>
             </div>
-            <div class="metric"><span>Streak</span><strong data-streak-count>0 дней</strong></div>
-            <div class="metric"><span>Подсказки на сегодня</span><strong data-hints-left>3/3</strong></div>
-            <a class="button secondary" href="leaderboard.html">Смотреть leaderboard</a>
+            <div class="metric"><span>Streak</span><strong data-streak-count>0 days</strong></div>
+            <div class="metric"><span>Hints today</span><strong data-hints-left>3/3</strong></div>
+            <a class="button secondary" href="leaderboard.html">View leaderboard</a>
           </aside>
         </div>
       </main>

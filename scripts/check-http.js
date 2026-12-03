@@ -27,9 +27,11 @@ try {
     const result = await get(path);
     assert.equal(result.status, 200, path);
     assert.match(result.headers.get("content-security-policy"), /frame-ancestors 'none'/);
-    assert.match(await result.text(), /<script type="module" src="app\.js"/);
+    const html = await result.text();
+    assert.match(html, /<html lang="en">/, path);
+    assert.match(html, /<script type="module" src="app\.js"/);
   }
-  for (const path of ["/app.js", "/js/coach.js", "/js/sudoku.js", "/styles.css"]) {
+  for (const path of ["/app.js", "/js/cities.js", "/js/coach.js", "/js/sudoku.js", "/styles.css"]) {
     const result = await get(path, { method: "HEAD" });
     assert.equal(result.status, 200, path);
     assert.equal(await result.text(), "");

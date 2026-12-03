@@ -1,3 +1,4 @@
+import { cityLabelFor } from "./js/cities.js";
 import { createPuzzle, dailyPuzzle, DIFFICULTIES } from "./js/sudoku.js";
 import { accountIdFor, clearActiveUser, createUserProfile, findAccount, getAccounts, getLocalResults, getUser, purgeLegacyPasswords, saveLocalResult, saveUser } from "./js/storage.js";
 import { bestArenaRows, bestDailyRows, calculateScore, todayKey, updateDailyStreak } from "./js/progress.js";
@@ -28,8 +29,8 @@ const state = {
 
 const AUTH_METHOD_LABELS = {
   google: "Google",
-  email: "Почта",
-  guest: "Гость",
+  email: "Email",
+  guest: "Guest",
 };
 
 const AVATAR_LABELS = {
@@ -49,11 +50,11 @@ const AVATAR_LABELS = {
 
 const BASE_AVATARS = ["mint", "blue", "gold", "coral", "dark", "comet", "mask"];
 const PRO_AVATARS = [
-  ["sharingan", "Наруто: шаринган"],
-  ["infinity", "Магическая битва: бесконечность"],
-  ["straw", "One Piece: пиратская воля"],
-  ["alchemy", "Fullmetal Alchemist: алхимия"],
-  ["spirit", "Spirited Away: дух"],
+  ["sharingan", "Naruto: Sharingan"],
+  ["infinity", "Jujutsu Kaisen: Infinity"],
+  ["straw", "One Piece: Pirate Spirit"],
+  ["alchemy", "Fullmetal Alchemist: Alchemy"],
+  ["spirit", "Spirited Away: Spirit"],
 ];
 
 function puzzleProgressKey(puzzle = state.currentPuzzle) {
@@ -92,20 +93,20 @@ function avatarButtonMarkup(id, selected, locked = false, label = "") {
 
 function profileAvatarPickerMarkup(user) {
   const base = BASE_AVATARS.map((id) =>
-    avatarButtonMarkup(id, user.avatarId, false, "Базовая аватарка"),
+    avatarButtonMarkup(id, user.avatarId, false, "Standard avatar"),
   ).join("");
   const pro = PRO_AVATARS.map(([id, label]) =>
     avatarButtonMarkup(id, user.avatarId, !isProUser(user), label),
   ).join("");
   return `
     <section class="card" style="grid-column: 1 / -1;">
-      <h3>Сменить аватарку</h3>
-      <p>Pro открывает 7 anime-inspired аватарок: шаринган, бесконечность, пиратская воля, алхимия и другие.</p>
+      <h3>Choose an avatar</h3>
+      <p>Demo Pro unlocks seven anime-inspired avatars.</p>
       <div class="avatar-picker profile-avatar-picker">
         ${base}
         ${pro}
       </div>
-      ${isProUser(user) ? "" : `<p class="locked-note">Pro-аватарки откроются после активации Pro.</p>`}
+      ${isProUser(user) ? "" : `<p class="locked-note">Unlock demo Pro to use these avatars.</p>`}
     </section>
   `;
 }
@@ -114,26 +115,26 @@ function earnProMarkup(user = getUser()) {
   const inviteCount = Math.min(INVITES_FOR_PRO, (user.invitedFriends || []).length);
   const cleanCount = Math.min(CLEAN_SOLVES_FOR_TRIAL, cleanSolveCount(user));
   return `
-    <p class="eyebrow">Заработать Pro</p>
+    <p class="eyebrow">Unlock Pro</p>
     <h3>${proStatusText(user)}</h3>
     <div class="earn-grid">
       <article>
         <strong>Invite ${INVITES_FOR_PRO} friends → Get Pro</strong>
-        <p>Пригласите 3 друзей через свой код. Когда счетчик дойдет до 3, Pro активируется.</p>
+        <p>Add three friends with your invite code to unlock demo Pro.</p>
         <div class="progress"><span style="width: ${(inviteCount / INVITES_FOR_PRO) * 100}%"></span></div>
-        <span class="earn-count">${inviteCount}/${INVITES_FOR_PRO} друзей</span>
+        <span class="earn-count">${inviteCount}/${INVITES_FOR_PRO} friends</span>
         <div class="invite-row">
           <code>${referralCode(user)}</code>
-          <input data-invite-friend type="text" placeholder="email или username друга">
-          <button class="button accent" type="button" data-add-invite>Добавить</button>
+          <input data-invite-friend type="text" placeholder="Friend's email or username">
+          <button class="button accent" type="button" data-add-invite>Add friend</button>
         </div>
       </article>
       <article>
-        <strong>10 уровней без подсказок → Pro trial</strong>
-        <p>Решайте уровни без Hint. После 10 clean solves откроется Pro trial на ${PRO_TRIAL_DAYS} дней.</p>
+        <strong>10 puzzles without hints unlock a Pro trial</strong>
+        <p>Complete 10 puzzles without hints to start a ${PRO_TRIAL_DAYS}-day Pro trial.</p>
         <div class="progress"><span style="width: ${(cleanCount / CLEAN_SOLVES_FOR_TRIAL) * 100}%"></span></div>
         <span class="earn-count">${cleanCount}/${CLEAN_SOLVES_FOR_TRIAL} clean solves</span>
-        <a class="button secondary" href="difficulties.html">Открыть уровни</a>
+        <a class="button secondary" href="difficulties.html">Browse difficulties</a>
       </article>
     </div>
   `;
@@ -155,22 +156,22 @@ function bindEarnProActions() {
       const input = container?.querySelector("[data-invite-friend]");
       const friend = normalizeInvite(input?.value);
       if (!friend) {
-        toast("Введите email или username друга.");
+        toast("Enter your friend's email or username.");
         return;
       }
       const user = getUser();
       user.invitedFriends = user.invitedFriends || [];
       if (user.invitedFriends.includes(friend)) {
-        toast("Этот друг уже засчитан.");
+        toast("This friend has already been counted.");
         return;
       }
       user.invitedFriends.push(friend);
       if (user.invitedFriends.length >= INVITES_FOR_PRO && !user.pro) {
         user.pro = true;
         user.proSource = "invite";
-        toast("3 друга приглашены. Pro активирован.");
+        toast("Three friends added. Demo Pro unlocked.");
       } else {
-        toast(`Друг засчитан: ${user.invitedFriends.length}/${INVITES_FOR_PRO}.`);
+        toast(`Friend added: ${user.invitedFriends.length}/${INVITES_FOR_PRO}.`);
       }
       saveUser(user);
       saveFirebaseProfile(user);
@@ -190,9 +191,9 @@ function isProUser(user = getUser()) {
 }
 
 function proStatusText(user = getUser()) {
-  if (user.pro) return user.proSource === "invite" ? "Pro заработан за приглашения" : "Pro активен";
+  if (user.pro) return user.proSource === "invite" ? "Pro unlocked through invites" : "Pro active";
   if (isProUser(user)) {
-    return `Pro trial до ${new Date(user.proTrialUntil).toLocaleDateString("ru-RU")}`;
+    return `Pro trial until ${new Date(user.proTrialUntil).toLocaleDateString("en-US")}`;
   }
   return "Free";
 }
@@ -234,30 +235,30 @@ function firebaseAuthErrorMessage(error) {
   const code = error?.code || "";
   const message = error?.message || "Unknown Firebase error";
   if (code === "auth/popup-blocked") {
-    return "Popup заблокирован браузером. Используем вход через redirect в этом же окне.";
+    return "Your browser blocked the pop-up. Sign-in will continue in this tab.";
   }
   if (
     code === "auth/popup-closed-by-user" ||
     code === "auth/cancelled-popup-request"
   ) {
-    return "Google окно было закрыто до завершения входа.";
+    return "The Google sign-in window was closed before you signed in.";
   }
   if (code === "auth/operation-not-allowed") {
-    return "Этот способ входа не включен в Firebase Console: Authentication -> Sign-in method.";
+    return "This sign-in method is disabled in Firebase Authentication.";
   }
-  if (code === "auth/email-already-in-use") return "Неверная почта или пароль.";
-  if (code === "auth/wrong-password" || code === "auth/invalid-credential") return "Неверная почта или пароль.";
-  if (code === "auth/weak-password") return "Пароль слишком слабый. Используйте минимум 6 символов.";
+  if (code === "auth/email-already-in-use") return "Incorrect email or password.";
+  if (code === "auth/wrong-password" || code === "auth/invalid-credential") return "Incorrect email or password.";
+  if (code === "auth/weak-password") return "Use a password with at least six characters.";
   if (code === "auth/unauthorized-domain") {
-    return "Домен не разрешен в Firebase Auth. Добавьте localhost в Authentication -> Settings -> Authorized domains.";
+    return "This domain is not authorized in Firebase Authentication.";
   }
   if (code === "auth/configuration-not-found") {
-    return "Firebase Authentication еще не настроен для этого проекта. Откройте Authentication и нажмите Get started.";
+    return "Firebase Authentication has not been configured for this project.";
   }
   if (message.includes("Failed to fetch") || message.includes("network")) {
-    return "Firebase SDK не загрузился. Проверьте интернет и доступ к gstatic/firebase.";
+    return "Firebase failed to load. Check your connection and try again.";
   }
-  return "Вход недоступен. Проверьте настройки Firebase и попробуйте еще раз.";
+  return "Sign-in is unavailable. Check the Firebase configuration and try again.";
 }
 
 async function signInWithGoogleProfile({ name, city, avatarId }) {
@@ -270,7 +271,7 @@ async function signInWithGoogleProfile({ name, city, avatarId }) {
   };
   localStorage.setItem("sudokuPendingGoogleProfile", JSON.stringify(pending));
   try {
-    setAuthStatus("Открываем Google popup...");
+    setAuthStatus("Opening Google sign-in...");
     const result = await services.authModule.signInWithPopup(
       services.auth,
       services.provider,
@@ -278,7 +279,7 @@ async function signInWithGoogleProfile({ name, city, avatarId }) {
     await applyFirebaseGoogleUser(result.user);
   } catch (error) {
     if (error?.code !== "auth/popup-blocked") throw error;
-    setAuthStatus("Popup заблокирован. Переходим через redirect...");
+    setAuthStatus("Pop-up blocked. Continuing in this tab...");
     await services.authModule.signInWithRedirect(
       services.auth,
       services.provider,
@@ -331,10 +332,10 @@ async function applyFirebaseGoogleUser(firebaseUser) {
   localStorage.removeItem("sudokuPendingGoogleProfile");
   const user = profileFromFirebaseUser(firebaseUser, pending);
   if (user.name.includes("@")) user.name = "Google Player";
-  setAuthStatus(`Создаем профиль ${user.name}...`);
+  setAuthStatus(`Creating ${user.name}'s profile...`);
   saveUser(user);
   updateTopbar();
-  toast("Вы вошли через Google.");
+  toast("Signed in with Google.");
   void saveFirebaseProfile(user);
   window.setTimeout(() => (location.href = "profile.html"), 700);
 }
@@ -393,7 +394,7 @@ function updateTopbar() {
     user.name.trim().slice(0, 2).toUpperCase() ||
     "U";
   document.querySelectorAll("[data-user-name]").forEach((el) => {
-    el.textContent = user.signedIn ? user.name : "Войти";
+    el.textContent = user.signedIn ? user.name : "Sign in";
   });
   document.querySelectorAll("[data-user-initials]").forEach((el) => {
     el.textContent = initials;
@@ -416,7 +417,7 @@ function injectLogoutButton(user = getUser()) {
     button.className = "logout-button";
     button.type = "button";
     button.dataset.logout = "true";
-    button.textContent = "Выйти";
+    button.textContent = "Sign out";
     button.addEventListener("click", logoutUser);
   }
   const actions = topActionsContainer();
@@ -429,14 +430,14 @@ async function logoutUser() {
       const services = await getFirebaseServices();
       await services.authModule.signOut(services.auth);
     } catch {
-      toast("Не удалось выйти из Firebase. Попробуйте еще раз.");
+      toast("Could not sign out. Please try again.");
       return;
     }
   }
   clearActiveUser();
   updateTopbar();
   applyTheme("light");
-  toast("Вы вышли из аккаунта.");
+  toast("Signed out.");
   if (document.body.dataset.page === "profile") {
     window.setTimeout(() => (location.href = "login.html"), 500);
   }
@@ -534,31 +535,31 @@ function cellPeersText(index) {
   const col = (index % 9) + 1;
   const boxRow = Math.floor((row - 1) / 3) + 1;
   const boxCol = Math.floor((col - 1) / 3) + 1;
-  return `строка ${row}, колонка ${col}, блок ${boxRow}-${boxCol}`;
+  return `row ${row}, column ${col}, box ${boxRow}-${boxCol}`;
 }
 
 function coachExplanation(index, value) {
   const label = cellName(index);
   const candidates = coachCandidates(index);
   if (candidates.length === 1 && candidates[0] === value) {
-    return `${label}: ${value} — единственный кандидат после проверки строки, колонки и блока 3x3.`;
+    return `${label}: ${value} is the only candidate after checking the row, column, and 3×3 box.`;
   }
   if (!candidates.includes(value)) {
-    return `${label}: в решении здесь ${value}. Сначала исправьте неверные цифры в строке, колонке или блоке 3x3.`;
+    return `${label}: the solution has ${value} here. First correct any mistakes in the row, column, or 3×3 box.`;
   }
-  return `${label}: в решении здесь ${value}. Соседние клетки оставляют несколько кандидатов. Поищите клетку с одним кандидатом или проверьте, где эта цифра еще может стоять в блоке.`;
+  return `${label}: the solution has ${value} here. There are several candidates. Look for a cell with one candidate, or check where else this number could go in the box.`;
 }
 
 function coachWeaknessSummary() {
   const hints = state.hintLog.length;
   const mistakes = state.mistakeLog.length;
   if (!hints && !mistakes) {
-    return "Вы решили уровень чисто: без подсказок и ошибок. Следующая цель - сохранить темп и попробовать более сложный режим.";
+    return "You solved the puzzle without hints or mistakes. Keep that pace and try a harder difficulty.";
   }
   const parts = [];
-  if (hints) parts.push(`Вы использовали подсказки: ${hints}. Чаще всего это значит, что стоит тренировать поиск одиночных кандидатов.`);
-  if (mistakes) parts.push(`Ошибок: ${mistakes}. Перед вводом проверяйте строку, колонку и блок 3x3.`);
-  parts.push("Рекомендованная стратегия: сначала сканировать блоки 3x3, затем строки с 5+ заполненными клетками, и только потом использовать заметки.");
+  if (hints) parts.push(`Hints used: ${hints}. Practise looking for cells with a single candidate.`);
+  if (mistakes) parts.push(`Mistakes: ${mistakes}. Check the row, column, and 3×3 box before entering a number.`);
+  parts.push("Scan the 3×3 boxes first, then rows with at least five filled cells. Use pencil notes for anything still unclear.");
   return parts.join(" ");
 }
 
@@ -656,12 +657,12 @@ function isRelated(a, b) {
 function placeNumber(number) {
   if (state.completed || state.locked) return;
   if (state.selected === null) {
-    toast("Выберите клетку на поле.");
+    toast("Select a cell on the board.");
     return;
   }
   const cell = state.board[state.selected];
   if (cell.given) {
-    toast("Стартовые цифры нельзя менять.");
+    toast("Given numbers cannot be changed.");
     return;
   }
   if (state.noteMode) {
@@ -681,7 +682,7 @@ function placeNumber(number) {
       tried: number,
       correct: cell.solution,
       at: state.seconds,
-      reason: `${cellName(state.selected)}: в решении ${cell.solution}. Проверьте ${cellPeersText(state.selected)}.`,
+      reason: `${cellName(state.selected)}: the solution has ${cell.solution} here. Check ${cellPeersText(state.selected)}.`,
     });
     coach();
   }
@@ -708,7 +709,7 @@ function hint() {
   const dayKey = todayKey();
   const usedToday = user.dailyHintUsage?.[dayKey] || 0;
   if (!isProUser(user) && usedToday >= FREE_DAILY_HINT_LIMIT) {
-    toast(`Бесплатная версия дает ${FREE_DAILY_HINT_LIMIT} подсказки в день. Pro открывает безлимитные AI-подсказки.`);
+    toast(`You have used all ${FREE_DAILY_HINT_LIMIT} free hints for today. Demo Pro raises this allowance.`);
     window.setTimeout(() => (location.href = "pro.html"), 900);
     return;
   }
@@ -742,7 +743,7 @@ function coach() {
     state.selected ??
     state.board.findIndex((cell) => !cell.given && !cell.value);
   if (index === -1) {
-    showCoachMessage("Поле почти готово. Проверьте ошибки и завершайте challenge.");
+    showCoachMessage("The board is almost complete. Check for mistakes before finishing.");
     return;
   }
   const cell = state.board[index];
@@ -773,12 +774,12 @@ function coachCandidates(index) {
 function coachSmallHint() {
   const index = nextCoachCellIndex();
   if (index === -1) {
-    showCoachMessage("Все клетки уже выглядят решенными. Проверьте ошибки и завершайте уровень.");
+    showCoachMessage("All cells appear filled. Check for mistakes to finish the puzzle.");
     return;
   }
   state.selected = index;
   showCoachMessage(
-    `Маленький намек: посмотрите на ${cellName(index)}. Безопасные кандидаты сейчас: ${coachCandidates(index).join(", ") || "нет"}. Начните с проверки строки, потом колонки, затем блока 3x3.`,
+    `Small hint: look at ${cellName(index)}. Current candidates: ${coachCandidates(index).join(", ") || "none"}. Check the row, column, and 3×3 box.`,
   );
   renderBoard();
 }
@@ -787,7 +788,7 @@ function coachExplainLogic() {
   if (state.completed || state.locked) return;
   const index = nextCoachCellIndex();
   if (index === -1) {
-    showCoachMessage("Ходов для разбора не осталось. Если поле не завершилось, где-то есть ошибка.");
+    showCoachMessage("There are no moves left to review. If the puzzle is incomplete, check for a mistake.");
     return;
   }
   const value = state.board[index].solution;
@@ -823,16 +824,16 @@ function openAiCoachWindow() {
   modal.innerHTML = `
     <section class="win-modal ai-window" role="dialog" aria-modal="true" aria-label="AI Coach">
       <p class="eyebrow">AI Coach</p>
-      <h2>Разбор стратегии</h2>
-      <div class="coach-box" data-ai-answer>${escapeHtml(user.aiReviewLog?.[0]?.summary || "Спросите AI Coach о текущем уровне, ошибках или стратегии.")}</div>
+      <h2>Strategy review</h2>
+      <div class="coach-box" data-ai-answer>${escapeHtml(user.aiReviewLog?.[0]?.summary || "Ask AI Coach about this puzzle, a mistake, or a strategy.")}</div>
       <div class="field">
-        <label for="ai-question">Ваш вопрос</label>
-        <input id="ai-question" data-ai-question type="text" maxlength="800" placeholder="Например: почему я ошибаюсь в блоках 3x3?">
+        <label for="ai-question">Your question</label>
+        <input id="ai-question" data-ai-question type="text" maxlength="800" placeholder="For example, how can I avoid mistakes in 3×3 boxes?">
       </div>
-      <p>Вопрос и история ходов отправляются в Groq. Не вводите личные данные.</p>
+      <p>Your question and move history may be sent to Groq. Avoid entering personal information.</p>
       <div class="actions">
-        <button class="button accent" type="button" data-ai-ask>Спросить AI</button>
-        <button class="button secondary" type="button" data-ai-close>Закрыть</button>
+        <button class="button accent" type="button" data-ai-ask>Ask the coach</button>
+        <button class="button secondary" type="button" data-ai-close>Close</button>
       </div>
     </section>
   `;
@@ -857,18 +858,18 @@ async function askAiCoach(modal) {
 async function submitCoach(button, output, input, context, advice, onUsage) {
   if (button.disabled) return;
   if (!context.question || context.question.length > 800) {
-    output.textContent = "Введите вопрос длиной от 1 до 800 символов.";
+    output.textContent = "Enter a question between 1 and 800 characters.";
     input.focus();
     return;
   }
   const user = getUser();
   const day = todayKey();
   if (!isProUser(user) && (user.dailyAiUsage[day] || 0) >= FREE_DAILY_AI_LIMIT) {
-    output.textContent = "Дневной лимит AI исчерпан. Встроенные подсказки доступны.";
+    output.textContent = "You have reached today's AI Coach limit. Built-in hints are still available.";
     return;
   }
   button.disabled = true;
-  output.textContent = "AI думает...";
+  output.textContent = "Waiting for the coach...";
   try {
     const result = await requestAiCoach(context, {
       getToken: async () => {
@@ -974,7 +975,7 @@ function completeGame() {
       user.proTrialUntil = trialEndDate(PRO_TRIAL_DAYS);
       user.proSource = "clean-trial";
       earnedTrial = true;
-      toast(`Вы решили ${CLEAN_SOLVES_FOR_TRIAL} уровней без подсказок. Pro trial открыт на ${PRO_TRIAL_DAYS} дней.`);
+      toast(`You solved ${CLEAN_SOLVES_FOR_TRIAL} puzzles without hints and earned a ${PRO_TRIAL_DAYS}-day Pro trial.`);
     }
   }
   saveUser(user);
@@ -1015,26 +1016,26 @@ function showWinModal({ user, solvedAccuracy, xpEarned, wasCompleted, earnedTria
   modal.className = "modal-backdrop";
   modal.dataset.winModal = "true";
   modal.innerHTML = `
-    <section class="win-modal" role="dialog" aria-modal="true" aria-label="Уровень пройден">
-      <p class="eyebrow">Уровень пройден</p>
-      <h2>${earnedTrial ? "Вы заработали Pro Trial!" : "Отличная работа!"}</h2>
-      <p class="lead">Вы закрыли ${state.currentPuzzle.title} за ${formatTime(state.seconds)} с точностью ${solvedAccuracy}%.</p>
+    <section class="win-modal" role="dialog" aria-modal="true" aria-label="Puzzle complete">
+      <p class="eyebrow">Puzzle complete</p>
+      <h2>${earnedTrial ? "You earned a Pro trial!" : "Nice work!"}</h2>
+      <p class="lead">You finished ${state.currentPuzzle.title} in ${formatTime(state.seconds)} with ${solvedAccuracy}% accuracy.</p>
       <div class="reward-grid">
         <div><span>XP</span><strong>+${wasCompleted ? Math.round(xpEarned / 4) : xpEarned}</strong></div>
         <div><span>Focus Rank</span><strong>${focusRank(user.xp)}</strong></div>
         <div><span>Streak</span><strong>${user.streak}</strong></div>
       </div>
       <div class="coach-review">
-        <h3>AI-разбор</h3>
+        <h3>Coach review</h3>
         <p>${escapeHtml(coachWeaknessSummary())}</p>
       </div>
       ${
         earnedTrial
           ? `<div class="trial-earned">
-              <p class="eyebrow">Награда за чистую игру</p>
-              <h3>${PRO_TRIAL_DAYS} дней Pro открыты</h3>
-              <p>Вы решили ${CLEAN_SOLVES_FOR_TRIAL} уровней без подсказок. Теперь доступны Expert, Master, безлимитный AI Coach, Pro-аватарки и персональный план тренировок.</p>
-              <a class="button accent" href="pro.html">Посмотреть Pro</a>
+              <p class="eyebrow">Clean solve reward</p>
+              <h3>${PRO_TRIAL_DAYS}-day Pro trial unlocked</h3>
+              <p>You solved ${CLEAN_SOLVES_FOR_TRIAL} puzzles without hints. The trial unlocks Expert, Master, and additional avatars and coach requests.</p>
+              <a class="button accent" href="pro.html">Explore Pro</a>
             </div>`
           : ""
       }
@@ -1042,14 +1043,14 @@ function showWinModal({ user, solvedAccuracy, xpEarned, wasCompleted, earnedTria
         isProUser(user)
           ? ""
           : `<div class="pro-nudge">
-              <strong>Хочешь узнать, где ты потерял время?</strong>
-              <span>Pro откроет глубокий AI-разбор, план тренировок и безлимитные подсказки.</span>
-              <a class="button secondary" href="pro.html">Начать AI-тренировку</a>
+              <strong>Want to see where you lost time?</strong>
+              <span>Review your solve and try extra coaching with demo Pro.</span>
+              <a class="button secondary" href="pro.html">Explore coaching</a>
             </div>`
       }
       <div class="actions">
-        <a class="button accent" href="${nextUrl}">Следующий уровень</a>
-        <a class="button secondary" href="${state.currentPuzzle.level}.html">К уровням</a>
+        <a class="button accent" href="${nextUrl}">Next puzzle</a>
+        <a class="button secondary" href="${state.currentPuzzle.level}.html">Back to practice</a>
       </div>
     </section>
   `;
@@ -1068,7 +1069,7 @@ function updateGameStats() {
   if (level)
     level.textContent =
       state.currentPuzzle?.title || DIFFICULTIES[state.puzzleKey].title;
-  if (streak) streak.textContent = `${user.streak || 0} дней`;
+  if (streak) streak.textContent = `${user.streak || 0} ${user.streak === 1 ? "day" : "days"}`;
   if (hintsLeft) {
     const used = user.dailyHintUsage?.[todayKey()] || 0;
     hintsLeft.textContent = isProUser(user) ? "∞" : `${Math.max(0, FREE_DAILY_HINT_LIMIT - used)}/${FREE_DAILY_HINT_LIMIT}`;
@@ -1089,7 +1090,7 @@ function resetPuzzle() {
   renderBoard();
   updateGameStats();
   startTimer();
-  showCoachMessage("Уровень начат заново. Hints и ошибки для этой попытки очищены.");
+  showCoachMessage("Puzzle restarted. Hints and mistakes have been reset for this attempt.");
 }
 
 function initGame() {
@@ -1137,13 +1138,13 @@ function showDailyLimitOverlay() {
   modal.className = "modal-backdrop";
   modal.dataset.dailyLimit = "true";
   modal.innerHTML = `
-    <section class="win-modal" role="dialog" aria-modal="true" aria-label="Daily лимит">
-      <p class="eyebrow">Бесплатный лимит</p>
-      <h2>Daily Challenge на сегодня уже сыгран</h2>
-      <p class="lead">В бесплатной версии доступен ${FREE_DAILY_PUZZLE_LIMIT} Daily Challenge в день. Pro открывает безлимитные puzzles, AI Coach и продвинутую статистику.</p>
+    <section class="win-modal" role="dialog" aria-modal="true" aria-label="Daily Challenge limit">
+      <p class="eyebrow">Free play limit</p>
+      <h2>You already played today's Daily Challenge</h2>
+      <p class="lead">Free play includes ${FREE_DAILY_PUZZLE_LIMIT} Daily Challenge per day. Demo Pro lets you replay the challenge.</p>
       <div class="actions">
-        <a class="button accent" href="pro.html">Начать AI-тренировку</a>
-        <a class="button secondary" href="difficulties.html">Открыть уровни</a>
+        <a class="button accent" href="pro.html">Explore Pro</a>
+        <a class="button secondary" href="difficulties.html">Browse difficulties</a>
       </div>
     </section>
   `;
@@ -1178,13 +1179,13 @@ function renderDifficulties() {
         <p>${meta.description}</p>
       </div>
       <div class="difficulty-meta">
-        <span class="tag">50 уникальных заданий</span>
+        <span class="tag">50 unique puzzles</span>
         <span class="tag">${meta.target}</span>
-        <span class="tag">${completed}/50 пройдено</span>
+        <span class="tag">${completed}/50 completed</span>
         ${meta.pro ? `<span class="tag">Pro</span>` : ""}
       </div>
       <div class="progress"><span style="width: ${(completed / 50) * 100}%"></span></div>
-      <a class="button" href="${locked ? "pro.html" : `${key}.html`}">${locked ? "Открыть Pro" : "Открыть уровни"}</a>
+      <a class="button" href="${locked ? "pro.html" : `${key}.html`}">${locked ? "Unlock Pro" : "Browse puzzles"}</a>
     </article>
   `;
       },
@@ -1201,9 +1202,9 @@ function renderDifficultyLevelPage() {
   if (meta?.pro && !isProUser(user)) {
     root.innerHTML = `
       <article class="card pro-lock-card">
-        <h3>${meta.title} доступен в Pro</h3>
-        <p>Активируйте Pro, чтобы открыть 50 уникальных заданий этого режима.</p>
-        <a class="button accent" href="pro.html">Открыть Pro</a>
+        <h3>${meta.title} is available with Pro</h3>
+        <p>Unlock demo Pro to play 50 unique puzzles at this difficulty.</p>
+        <a class="button accent" href="pro.html">Unlock Pro</a>
       </article>
     `;
     return;
@@ -1214,15 +1215,15 @@ function renderDifficultyLevelPage() {
     el.textContent = meta.title;
   });
   document.querySelectorAll("[data-level-summary]").forEach((el) => {
-    el.textContent = `${completed}/50 уровней пройдено · ${focusRank(user.xp)} · ${Number(user.xp) || 0} XP`;
+    el.textContent = `${completed}/50 puzzles completed · ${focusRank(user.xp)} · ${Number(user.xp) || 0} XP`;
   });
   root.innerHTML = indexes
     .map((index) => {
       const done = Boolean(user.completedPuzzles[`${level}-${index}`]);
       return `
-        <a class="level-tile ${done ? "done" : ""}" href="daily.html?level=${level}&task=${index}" aria-label="${meta.title} уровень ${index}">
+        <a class="level-tile ${done ? "done" : ""}" href="daily.html?level=${level}&task=${index}" aria-label="${meta.title} puzzle ${index}">
           <strong>${index}</strong>
-          <span>${done ? "Пройден" : "Новый"}</span>
+          <span>${done ? "Completed" : "New"}</span>
         </a>
       `;
     })
@@ -1235,11 +1236,11 @@ async function renderLeaderboard() {
   const arenaRoot = document.querySelector("[data-leaderboard]");
   const dailyRoot = document.querySelector("[data-daily-leaderboard]");
   if (!arenaRoot && !dailyRoot) return;
-  if (arenaRoot) arenaRoot.innerHTML = `<p style="color: var(--muted);">Загружаем рейтинг...</p>`;
-  if (dailyRoot) dailyRoot.innerHTML = `<p style="color: var(--muted);">Загружаем Daily...</p>`;
+  if (arenaRoot) arenaRoot.innerHTML = `<p style="color: var(--muted);">Loading Arena rankings...</p>`;
+  if (dailyRoot) dailyRoot.innerHTML = `<p style="color: var(--muted);">Loading Daily results...</p>`;
   const date = todayKey();
   const dateLabel = document.querySelector("[data-daily-date]");
-  if (dateLabel) dateLabel.textContent = new Date().toLocaleDateString("ru-RU", { timeZone: "UTC" });
+  if (dateLabel) dateLabel.textContent = new Date().toLocaleDateString("en-US", { timeZone: "UTC" });
   bindLeaderboardCityFilter();
   const city = selectedLeaderboardCity();
   const render = ++leaderboardRender;
@@ -1265,8 +1266,8 @@ async function renderLeaderboard() {
         <div class="leader-row">
           <span class="rank">${index + 1}</span>
           <div>
-            <strong>${escapeHtml(player.name || "Игрок")}</strong>
-            <div style="color: var(--muted); font-size: 13px;">${escapeHtml(player.city || "Город не указан")}</div>
+            <strong>${escapeHtml(player.name || "Player")}</strong>
+            <div style="color: var(--muted); font-size: 13px;">${escapeHtml(cityLabelFor(player.city) || "No city listed")}</div>
           </div>
           <strong>${formatTime(player.seconds || 0)}</strong>
           <strong class="accuracy">${Number(player.accuracy) || 0}%</strong>
@@ -1274,7 +1275,7 @@ async function renderLeaderboard() {
       `,
           )
           .join("")
-      : `<p style="color: var(--muted);">Сегодня в Daily пока нет результатов${city === "all" ? "" : ` из города ${escapeHtml(city)}`}. Завершите Daily Challenge первым.</p>`;
+      : `<p style="color: var(--muted);">No Daily results yet${city === "all" ? "" : ` in ${escapeHtml(cityLabelFor(city))}`}. Be the first to finish the Daily Challenge.</p>`;
   }
 
   if (!arenaRoot) return;
@@ -1283,12 +1284,12 @@ async function renderLeaderboard() {
       .filter((result) => cityMatches(result, city)),
   );
   const cityLabel = document.querySelector("[data-city-label]");
-  if (cityLabel) cityLabel.textContent = city === "all" ? "Все города" : `Топ игроков из ${city}`;
+  if (cityLabel) cityLabel.textContent = city === "all" ? "All cities" : `Top players in ${cityLabelFor(city)}`;
   if (!rows.length) {
     const user = getUser();
     arenaRoot.innerHTML = user.signedIn
-      ? `<p style="color: var(--muted);">Вы вошли как ${escapeHtml(user.name)}. Завершите первый уровень, чтобы попасть в рейтинг${city === "all" ? "" : ` города ${escapeHtml(city)}`}.</p>`
-      : `<p style="color: var(--muted);">Войдите и завершите первый уровень, чтобы попасть в рейтинг.</p>`;
+      ? `<p style="color: var(--muted);">Signed in as ${escapeHtml(user.name)}. Complete a puzzle to join the leaderboard${city === "all" ? "" : ` for ${escapeHtml(cityLabelFor(city))}`}.</p>`
+      : `<p style="color: var(--muted);">Sign in and complete a puzzle to join the leaderboard.</p>`;
     return;
   }
   arenaRoot.innerHTML = rows
@@ -1298,7 +1299,7 @@ async function renderLeaderboard() {
       <span class="rank">${index + 1}</span>
       <div>
         <strong>${escapeHtml(player.name)}</strong>
-        <div style="color: var(--muted); font-size: 13px;">${escapeHtml(player.city)}</div>
+        <div style="color: var(--muted); font-size: 13px;">${escapeHtml(cityLabelFor(player.city))}</div>
       </div>
       <strong>${formatTime(player.seconds)}</strong>
       <strong class="accuracy">${Number(player.xp) || 0}</strong>
@@ -1351,7 +1352,7 @@ function renderProfile() {
       return `
       <button class="calendar-day ${stat ? "played" : ""} ${key === selectedDay ? "active" : ""}" type="button" data-day="${key}">
         <strong>${day}</strong>
-        <span>${stat ? `${stat.completed} игр · ${averageAccuracy}%` : "0 игр"}</span>
+        <span>${stat ? `${stat.completed} solved · ${averageAccuracy}%` : "0 solved"}</span>
       </button>
     `;
     })
@@ -1361,16 +1362,16 @@ function renderProfile() {
     ? `
     <div class="day-detail" data-day-detail>
       <strong>${selectedDay}</strong>
-      <div class="metric"><span>Игр за день</span><strong>${dayStat.completed}</strong></div>
-      <div class="metric"><span>Время за день</span><strong>${formatTime(dayStat.seconds)}</strong></div>
-      <div class="metric"><span>Лучшая скорость</span><strong>${formatTime(dayStat.bestSeconds)}</strong></div>
-      <div class="metric"><span>Средняя точность</span><strong>${Math.round(dayStat.accuracyTotal / dayStat.games)}%</strong></div>
+      <div class="metric"><span>Puzzles solved</span><strong>${dayStat.completed}</strong></div>
+      <div class="metric"><span>Time played</span><strong>${formatTime(dayStat.seconds)}</strong></div>
+      <div class="metric"><span>Fastest solve</span><strong>${formatTime(dayStat.bestSeconds)}</strong></div>
+      <div class="metric"><span>Average accuracy</span><strong>${Math.round(dayStat.accuracyTotal / dayStat.games)}%</strong></div>
     </div>
   `
     : `
     <div class="day-detail" data-day-detail>
       <strong>${selectedDay}</strong>
-      <p style="margin: 8px 0 0; color: var(--muted);">В этот день пока нет сыгранных Sudoku.</p>
+      <p style="margin: 8px 0 0; color: var(--muted);">No puzzles played on this day.</p>
     </div>
   `;
   root.innerHTML = `
@@ -1379,31 +1380,31 @@ function renderProfile() {
         <span class="avatar ${user.avatarId || ""}">${AVATAR_LABELS[user.avatarId] || "MS"}</span>
         <div>
           <h3>${escapeHtml(user.name)}</h3>
-          <p>${escapeHtml(user.city)} · ${AUTH_METHOD_LABELS[user.method] || "Гость"}</p>
+          <p>${escapeHtml(cityLabelFor(user.city))} · ${AUTH_METHOD_LABELS[user.method] || "Guest"}</p>
         </div>
       </div>
-      <div class="metric"><span>Время в игре</span><strong>${formatTime(user.totalSeconds)}</strong></div>
-      <div class="metric"><span>Пройдено уровней</span><strong>${user.completed}</strong></div>
-      <div class="metric"><span>Место в Leaderboard</span><strong>${user.leaderboardRank ? `#${user.leaderboardRank}` : "0"}</strong></div>
+      <div class="metric"><span>Time played</span><strong>${formatTime(user.totalSeconds)}</strong></div>
+      <div class="metric"><span>Puzzles solved</span><strong>${user.completed}</strong></div>
+      <div class="metric"><span>Leaderboard position</span><strong>${user.leaderboardRank ? `#${user.leaderboardRank}` : "0"}</strong></div>
     </section>
     <section class="card">
-      <h3>Скорость и Streak</h3>
-      <div class="metric"><span>Средняя скорость</span><strong>${formatTime(user.averageSeconds)}</strong></div>
+      <h3>Solve times and streak</h3>
+      <div class="metric"><span>Average solve time</span><strong>${formatTime(user.averageSeconds)}</strong></div>
       <div class="metric"><span>Streak</span><strong>${user.streak}</strong></div>
-      <div class="metric"><span>Точность</span><strong>${user.accuracy}%</strong></div>
+      <div class="metric"><span>Accuracy</span><strong>${user.accuracy}%</strong></div>
     </section>
     <section class="card" style="grid-column: 1 / -1;" data-earn-pro>
       ${earnProMarkup(user)}
     </section>
     ${profileAvatarPickerMarkup(user)}
     <section class="card" style="grid-column: 1 / -1;">
-      <h3>Календарь прогресса</h3>
+      <h3>Progress calendar</h3>
       <div class="calendar">${calendar}</div>
       ${dayDetail}
     </section>
     <section class="card" style="grid-column: 1 / -1;">
-      <h3>AI Coach: слабые стороны</h3>
-      <p>${escapeHtml(user.aiReviewLog?.[0]?.summary || "После первой игры здесь появится персональный разбор подсказок, ошибок и стратегии.")}</p>
+      <h3>Coach review</h3>
+      <p>${escapeHtml(user.aiReviewLog?.[0]?.summary || "Finish a game to see a review of your hints, mistakes, and strategy.")}</p>
     </section>
   `;
   root.querySelectorAll("[data-day]").forEach((button) => {
@@ -1417,7 +1418,7 @@ function renderProfile() {
       const freshUser = getUser();
       const avatarId = button.dataset.profileAvatar;
       if (button.dataset.lockedAvatar === "true") {
-        toast("Эта аватарка доступна в Pro.");
+        toast("This avatar requires demo Pro.");
         window.setTimeout(() => (location.href = "pro.html"), 700);
         return;
       }
@@ -1425,7 +1426,7 @@ function renderProfile() {
       saveUser(freshUser);
       saveFirebaseProfile(freshUser);
       updateTopbar();
-      toast("Аватарка обновлена.");
+      toast("Avatar updated.");
       renderProfile();
     });
   });
@@ -1441,8 +1442,8 @@ function renderAiCoachPage() {
     if (!limit) return;
     const left = Math.max(0, FREE_DAILY_AI_LIMIT - (user.dailyAiUsage[todayKey()] || 0));
     limit.innerHTML = isProUser(user)
-      ? `<strong>Pro активен</strong><span>AI-сообщения без дневного лимита</span>`
-      : `<strong>${left} / ${FREE_DAILY_AI_LIMIT}</strong><span>бесплатных AI messages осталось сегодня</span><a href="pro.html">Открыть Pro</a>`;
+      ? `<strong>Pro active</strong><span>Higher in-app Coach allowance</span>`
+      : `<strong>${left} / ${FREE_DAILY_AI_LIMIT}</strong><span>free Coach questions remaining today</span><a href="pro.html">Unlock Pro</a>`;
   }
 
   const user = getUser();
@@ -1450,8 +1451,8 @@ function renderAiCoachPage() {
   const review = user.aiReviewLog[0]?.summary;
   if (advice) {
     advice.innerHTML = `
-      <strong>Последний разбор и советы</strong>
-      <span>${escapeHtml(review || "После завершения уровня здесь появятся слабые стороны, советы и план тренировки.")}</span>
+      <strong>Latest review and tips</strong>
+      <span>${escapeHtml(review || "Finish a puzzle to get tips for your next solve.")}</span>
     `;
   }
   const button = document.querySelector("[data-ai-ask-page]");
@@ -1460,7 +1461,7 @@ function renderAiCoachPage() {
   button?.addEventListener("click", () => {
     const latest = getUser().aiReviewLog[0];
     const context = buildCoachContext(input.value, latest, latest?.summary);
-    const fallback = latest?.summary || "Начните с блока, в котором осталось меньше всего пустых клеток.";
+    const fallback = latest?.summary || "Start with the box that has the fewest empty cells.";
     void submitCoach(button, output, input, context, fallback, showUsage);
   });
 }
@@ -1488,11 +1489,11 @@ function initAuth() {
     submit.textContent =
       method === "google"
         ? firebaseReady
-          ? "Продолжить через Google"
-          : "Готовим Google вход..."
+          ? "Continue with Google"
+          : "Preparing Google sign-in..."
         : method === "email"
-          ? "Войти или создать аккаунт"
-          : "Продолжить как гость";
+          ? "Sign in or create an account"
+          : "Continue as a guest";
     submit.disabled = method === "google" && !firebaseReady;
   }
 
@@ -1513,12 +1514,12 @@ function initAuth() {
 
   setMethod(methodInput.value);
   setAuthStatus(
-    "Подключаем Firebase Auth...",
+    "Connecting to Firebase Authentication...",
   );
   getFirebaseServices()
     .then(() => {
       firebaseReady = true;
-      setAuthStatus("Firebase Auth подключен. Можно входить через Google.");
+      setAuthStatus("Firebase Authentication is ready. You can sign in with Google.");
       if (methodInput.value === "google") setMethod("google");
     })
     .catch((error) => {
@@ -1527,12 +1528,12 @@ function initAuth() {
           button.disabled = true;
         });
         setMethod("guest");
-        setAuthStatus("Локальный режим. Вход доступен как гость.");
+        setAuthStatus("Guest play is available in local mode.");
         return;
       }
       if (methodInput.value === "google") {
         submit.disabled = true;
-        submit.textContent = "Google недоступен";
+        submit.textContent = "Google sign-in unavailable";
       }
       setAuthStatus(firebaseAuthErrorMessage(error));
       toast(firebaseAuthErrorMessage(error));
@@ -1546,7 +1547,7 @@ function initAuth() {
     const password = data.get("password").toString();
     const name = data.get("name").toString().trim().slice(0, 40);
     if (!name || name.includes("@")) {
-      toast("Введите публичное имя без адреса электронной почты.");
+      toast("Enter a public name without an email address.");
       return;
     }
     const city = data.get("city").toString();
@@ -1565,20 +1566,20 @@ function initAuth() {
     });
 
     if (method !== "google" && nicknameTaken) {
-      toast("Этот никнейм уже занят. Выберите другой.");
+      toast("This nickname is already taken. Choose another.");
       return;
     }
 
     if (method === "email" && password.length < 6) {
-      toast("Пароль должен быть минимум 6 символов.");
+      toast("Use a password with at least six characters.");
       return;
     }
 
     if (method === "google") {
       try {
         submit.disabled = true;
-        submit.textContent = "Переходим в Google...";
-        setAuthStatus("Запускаем redirect в Google...");
+        submit.textContent = "Opening Google...";
+        setAuthStatus("Starting Google redirect...");
         await signInWithGoogleProfile({ name, city, avatarId });
       } catch (error) {
         localStorage.removeItem("sudokuPendingGoogleProfile");
@@ -1595,7 +1596,7 @@ function initAuth() {
         const services = await getFirebaseServices();
         await services.authModule.signOut(services.auth);
       } catch {
-        toast("Не удалось завершить предыдущий сеанс. Попробуйте еще раз.");
+        toast("Could not end the previous session. Please try again.");
         return;
       }
     }
@@ -1603,7 +1604,7 @@ function initAuth() {
     if (method === "email") {
       try {
         submit.disabled = true;
-        submit.textContent = "Проверяем почту...";
+        submit.textContent = "Checking your email...";
         const credential = await signInOrCreateEmailUser({ email, password });
         firebaseEmailUser = credential.user;
       } catch (error) {
@@ -1640,8 +1641,8 @@ function initAuth() {
     updateTopbar();
     toast(
       existing
-        ? "Вы вошли в свой аккаунт."
-        : "Аккаунт создан. Статистика начинается с нуля.",
+        ? "Signed in."
+        : "Account created. Your stats start at zero.",
     );
     window.setTimeout(() => (location.href = "profile.html"), 700);
   });

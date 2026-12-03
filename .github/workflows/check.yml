@@ -1,5 +1,7 @@
 name: Checks
 on:
+  push:
+    branches: [sudoku-arena]
   pull_request:
 permissions:
   contents: read

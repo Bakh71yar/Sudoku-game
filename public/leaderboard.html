@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -13,47 +13,47 @@
           <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span>
           <span>Morning Sudoku Arena</span>
         </a>
-        <nav class="nav" aria-label="Главная навигация">
-          <a href="index.html">Главная</a>
+        <nav class="nav" aria-label="Main navigation">
+          <a href="index.html">Home</a>
           <a href="daily.html">Daily</a>
-          <a href="difficulties.html">Уровни</a>
+          <a href="difficulties.html">Difficulties</a>
           <a href="ai-coach.html">AI Coach</a>
           <a href="leaderboard.html">Leaderboard</a>
         </nav>
         <a class="profile-button" href="login.html">
           <span class="avatar" data-user-initials>U</span>
-          <span data-user-name>Профиль</span>
+          <span data-user-name>Profile</span>
         </a>
       </header>
 
       <main class="section">
         <div class="page-head">
           <div>
-            <p class="eyebrow">Daily + города</p>
-            <h2>Рейтинги Morning Arena</h2>
-            <p>Daily показывает общий результат дня, а Arena собирает прогресс игроков из профилей и городов.</p>
+            <p class="eyebrow">Daily and city rankings</p>
+            <h2>Morning Arena leaderboards</h2>
+            <p>Daily shows results for today’s challenge. Arena ranks players by experience points, with an optional city filter.</p>
           </div>
-          <a class="button accent" href="difficulties.html">Улучшить результат</a>
+          <a class="button accent" href="difficulties.html">Play a puzzle</a>
         </div>
 
         <section class="card leader-controls">
           <div>
-            <h3>Фильтр по городу</h3>
-            <p>Можно смотреть общий рейтинг или топ игроков из своего города.</p>
+            <h3>Filter by city</h3>
+            <p>See the overall standings or the top players in a city.</p>
           </div>
           <label>
-            <span>Город</span>
+            <span>City</span>
             <select data-city-filter>
-              <option value="all">Все города</option>
-              <option value="Алматы">Алматы</option>
-              <option value="Астана">Астана</option>
-              <option value="Шымкент">Шымкент</option>
-              <option value="Караганда">Караганда</option>
-              <option value="Актобе">Актобе</option>
-              <option value="Тараз">Тараз</option>
-              <option value="Павлодар">Павлодар</option>
-              <option value="Усть-Каменогорск">Усть-Каменогорск</option>
-              <option value="Семей">Семей</option>
+              <option value="all">All cities</option>
+              <option value="Алматы">Almaty</option>
+              <option value="Астана">Astana</option>
+              <option value="Шымкент">Shymkent</option>
+              <option value="Караганда">Karaganda</option>
+              <option value="Актобе">Aktobe</option>
+              <option value="Тараз">Taraz</option>
+              <option value="Павлодар">Pavlodar</option>
+              <option value="Усть-Каменогорск">Ust-Kamenogorsk</option>
+              <option value="Семей">Semey</option>
             </select>
           </label>
         </section>
@@ -62,15 +62,15 @@
           <div class="leader-section-title">
             <div>
               <p class="eyebrow">Daily Challenge</p>
-              <h3>Сегодняшний общий рейтинг</h3>
+              <h3>Today’s overall standings</h3>
             </div>
             <span data-daily-date></span>
           </div>
           <div class="leader-row" style="color: var(--muted); font-weight: 900;">
             <span>#</span>
-            <span>Игрок</span>
-            <span>Время</span>
-            <span class="accuracy">Точность</span>
+            <span>Player</span>
+            <span>Time</span>
+            <span class="accuracy">Accuracy</span>
           </div>
           <div data-daily-leaderboard></div>
         </section>
@@ -79,14 +79,14 @@
           <div class="leader-section-title">
             <div>
               <p class="eyebrow">Arena</p>
-              <h3>Городской рейтинг профилей</h3>
+              <h3>City leaderboard</h3>
             </div>
-            <span data-city-label>Все города</span>
+            <span data-city-label>All cities</span>
           </div>
           <div class="leader-row" style="color: var(--muted); font-weight: 900;">
             <span>#</span>
-            <span>Игрок</span>
-            <span>Время</span>
+            <span>Player</span>
+            <span>Time</span>
             <span class="accuracy">XP</span>
           </div>
           <div data-leaderboard></div>

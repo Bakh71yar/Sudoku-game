@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Авторизация · Morning Sudoku Arena</title>
+    <title>Sign in · Morning Sudoku Arena</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body data-page="login">
@@ -16,32 +16,31 @@
           ></span>
           <span>Morning Sudoku Arena</span>
         </a>
-        <nav class="nav" aria-label="Главная навигация">
-          <a href="index.html">Главная</a>
+        <nav class="nav" aria-label="Main navigation">
+          <a href="index.html">Home</a>
           <a href="daily.html">Daily</a>
-          <a href="difficulties.html">Уровни</a>
+          <a href="difficulties.html">Difficulties</a>
           <a href="ai-coach.html">AI Coach</a>
           <a href="leaderboard.html">Leaderboard</a>
         </nav>
         <a class="profile-button" href="login.html">
           <span class="avatar" data-user-initials>U</span>
-          <span data-user-name>Профиль</span>
+          <span data-user-name>Profile</span>
         </a>
       </header>
 
       <main class="section">
         <div class="page-head">
           <div>
-            <p class="eyebrow">Авторизация</p>
-            <h2>Выберите способ входа</h2>
+            <p class="eyebrow">Sign in</p>
+            <h2>Choose how to continue</h2>
             <p>
-              Аккаунт связывает никнейм, город, аватарку и честную статистику
-              игрока.
+              Your account connects your nickname, city, avatar, and gameplay stats.
             </p>
           </div>
         </div>
         <form class="card form" method="post" data-auth-form>
-          <div class="auth-options" role="group" aria-label="Способ входа">
+          <div class="auth-options" role="group" aria-label="Sign-in method">
             <button
               class="auth-choice active"
               type="button"
@@ -50,10 +49,10 @@
               Google
             </button>
             <button class="auth-choice" type="button" data-auth-method="email">
-              Почта
+              Email
             </button>
             <button class="auth-choice" type="button" data-auth-method="guest">
-              Гость
+              Guest
             </button>
           </div>
 
@@ -65,7 +64,7 @@
           />
 
           <div class="field" data-email-field>
-            <label for="email">Почта</label>
+            <label for="email">Email</label>
             <input
               id="email"
               name="email"
@@ -76,45 +75,45 @@
           </div>
 
           <div class="field" data-password-field>
-            <label for="password">Пароль</label>
+            <label for="password">Password</label>
             <input
               id="password"
               name="password"
               autocomplete="current-password"
               type="password"
-              placeholder="Минимум 6 символов"
+              placeholder="At least 6 characters"
             />
           </div>
 
           <div class="field">
-            <label for="name">Никнейм</label>
+            <label for="name">Nickname</label>
             <input
               id="name"
               name="name"
               maxlength="40"
               type="text"
-              placeholder="Например, LogicMaster"
+              placeholder="For example, LogicMaster"
               required
             />
           </div>
 
           <div class="field">
-            <label for="city">Город</label>
+            <label for="city">City</label>
             <select id="city" name="city">
-              <option>Алматы</option>
-              <option>Астана</option>
-              <option>Шымкент</option>
-              <option>Караганда</option>
-              <option>Актобе</option>
-              <option>Тараз</option>
-              <option>Павлодар</option>
-              <option>Усть-Каменогорск</option>
-              <option>Семей</option>
+              <option value="Алматы">Almaty</option>
+              <option value="Астана">Astana</option>
+              <option value="Шымкент">Shymkent</option>
+              <option value="Караганда">Karaganda</option>
+              <option value="Актобе">Aktobe</option>
+              <option value="Тараз">Taraz</option>
+              <option value="Павлодар">Pavlodar</option>
+              <option value="Усть-Каменогорск">Ust-Kamenogorsk</option>
+              <option value="Семей">Semey</option>
             </select>
           </div>
 
           <div class="field">
-            <label>Аватарка</label>
+            <label>Avatar</label>
             <div class="avatar-picker" data-avatar-picker>
               <button
                 class="avatar-option active"
@@ -163,7 +162,7 @@
           </div>
 
           <button class="button accent" type="submit" data-auth-submit disabled>
-            Продолжить через Google
+            Continue with Google
           </button>
         </form>
       </main>

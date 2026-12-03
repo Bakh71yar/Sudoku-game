@@ -9,9 +9,9 @@ export function buildCoachContext(question, activity = {}, review = "") {
 }
 
 export function coachFallback(status, advice) {
-  let message = "AI сейчас недоступен. Встроенный Coach продолжает работать.";
-  if (status === 401) message = "Войдите через Google или email, чтобы использовать AI Coach.";
-  if (status === 429) message = "Слишком много запросов к AI Coach. Попробуйте через минуту.";
+  let message = "AI Coach is unavailable. Built-in hints are still available.";
+  if (status === 401) message = "Sign in with Google or email to use AI Coach.";
+  if (status === 429) message = "Too many AI Coach requests. Try again in a minute.";
   return `${message} ${advice}`.trim();
 }
 

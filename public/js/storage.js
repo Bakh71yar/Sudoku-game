@@ -50,7 +50,7 @@ function normalizeUser(raw) {
     return {
       schemaVersion: 2,
       id: "guest-local",
-      name: raw?.name || "Гость",
+      name: raw?.name || "Guest",
       city: raw?.city || "Алматы",
       method: raw?.signedIn ? "email" : "guest",
       email: raw?.email || "",
@@ -63,13 +63,14 @@ function normalizeUser(raw) {
   return {
     ...createUserProfile({
       id: raw.id || "guest-local",
-      name: raw.name || "Гость",
+      name: raw.name || "Guest",
       city: raw.city || "Алматы",
       method: raw.method || "guest",
       email: raw.email || "",
       avatarId: raw.avatarId || "mint",
     }),
     ...raw,
+    name: raw.method === "guest" && raw.name === "Гость" ? "Guest" : raw.name || "Guest",
     dailyStats: raw.dailyStats || {},
     dailyHintUsage: raw.dailyHintUsage || {},
     dailyAiUsage: raw.dailyAiUsage || {},

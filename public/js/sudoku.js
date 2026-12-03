@@ -1,38 +1,38 @@
 export const DIFFICULTIES = {
   easy: {
-    title: "Легкий",
+    title: "Easy",
     remove: 38,
-    target: "5-8 минут",
+    target: "5-8 min",
     description:
-      "Больше открытых цифр, спокойный старт и меньше риска застрять.",
+      "More given numbers for a gentler start.",
   },
   medium: {
-    title: "Средний",
+    title: "Medium",
     remove: 46,
-    target: "8-12 минут",
+    target: "8-12 min",
     description:
-      "Баланс скорости и логики, хороший режим для ежедневной тренировки.",
+      "A balance of speed and logic for daily practice.",
   },
   hard: {
-    title: "Сложный",
+    title: "Hard",
     remove: 52,
-    target: "12-18 минут",
-    description: "Меньше подсказок на поле, больше пользы от заметок и Coach.",
+    target: "12-18 min",
+    description: "Fewer given numbers make pencil notes and coaching more useful.",
   },
   expert: {
-    title: "Эксперт",
+    title: "Expert",
     remove: 55,
-    target: "18-25 минут",
+    target: "18-25 min",
     description:
-      "Pro-режим для сильных игроков: больше пустых клеток и выше ценность notes.",
+      "An advanced practice mode with more empty cells and greater reliance on notes.",
     pro: true,
   },
   master: {
-    title: "Мастер",
+    title: "Master",
     remove: 57,
-    target: "25+ минут",
+    target: "25+ min",
     description:
-      "Максимальная Pro-дорожка для глубокого фокуса, терпения и AI-разбора.",
+      "The toughest practice mode for patient players who like detailed reviews.",
     pro: true,
   },
 };
