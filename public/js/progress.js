@@ -27,6 +27,24 @@ export function bestDailyRows(results) {
 }
 
 
+function compareArena(a, b) {
+  return (b.xp || 0) - (a.xp || 0)
+    || (b.completed || 0) - (a.completed || 0)
+    || (b.accuracy || 0) - (a.accuracy || 0)
+    || (a.seconds ?? Infinity) - (b.seconds ?? Infinity)
+    || (a.mistakes ?? Infinity) - (b.mistakes ?? Infinity);
+}
+
+export function bestArenaRows(results) {
+  const byUser = new Map();
+  for (const result of results) {
+    if (!result.userId) continue;
+    const previous = byUser.get(result.userId);
+    if (!previous || compareArena(result, previous) < 0) byUser.set(result.userId, result);
+  }
+  return [...byUser.values()].sort(compareArena);
+}
+
 export function todayKey(date = new Date()) {
   return date.toISOString().slice(0, 10);
 }

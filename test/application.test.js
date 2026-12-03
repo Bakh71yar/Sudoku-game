@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildCoachContext, coachFallback, requestAiCoach } from "../public/js/coach.js";
-import { bestDailyRows, calculateScore, todayKey, updateDailyStreak } from "../public/js/progress.js";
+import { bestArenaRows, bestDailyRows, calculateScore, todayKey, updateDailyStreak } from "../public/js/progress.js";
 import { getLocalResults, getUser, purgeLegacyPasswords, saveLocalResult, saveUser } from "../public/js/storage.js";
 import { firebaseConfig } from "../server/config.js";
 
@@ -135,4 +135,15 @@ test("Coach client returns local fallback states for guests, throttling and netw
     fetchImpl: async () => { throw new Error("offline"); },
   }), { status: 503 });
   assert.match(coachFallback(503, "Local advice."), /Local advice\.$/);
+});
+
+
+test("Arena picks each player's strongest row using the same order as the ranking", () => {
+  const best = { userId: "a", xp: 900, completed: 3, seconds: 100, accuracy: 98, mistakes: 1 };
+  const fast = { ...best, xp: 200, seconds: 10, accuracy: 100 };
+  const older = { ...best, completed: 2, seconds: 10 };
+  const runnerUp = { ...best, userId: "b", completed: 2 };
+  const rows = [best, runnerUp, fast, older];
+  assert.deepEqual(bestArenaRows(rows), [best, runnerUp]);
+  assert.deepEqual(bestArenaRows(rows.toReversed()), [best, runnerUp]);
 });

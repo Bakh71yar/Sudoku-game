@@ -2,10 +2,12 @@
 
 A browser-based Sudoku game with a shared daily puzzle, 250 numbered puzzles, local player progression, and an optional AI Coach. The application runs locally without a Firebase project or Groq account.
 
+![The Daily Challenge in Chromium, using a local guest session](docs/daily-challenge.jpg)
+
 ## Features
 
 - **Daily Challenge** gives every player the same puzzle for a UTC date.
-- **Practice** offers 50 puzzles at each of five difficulties. Players can use keyboard controls, pencil marks, and three levels of built-in guidance.
+- **Practice** offers 50 puzzles at each of five difficulties. Expert and Master unlock through the demo Pro flow. Players can use keyboard controls, pencil marks, and three levels of built-in guidance.
 - **AI Coach** uses recent mistakes and hints from the current or latest game to explain strategies. Google and email users can send questions to hosted AI. Local coaching remains available to guests and during provider outages.
 - **Progress and competition** include XP, streaks, accuracy, a calendar, daily and city-filtered leaderboards, light and dark themes, and demo Pro unlocks through invitations or clean solves.
 
@@ -49,7 +51,7 @@ The generator shuffles a valid solved grid using a seed, then removes clues whil
 
 The browser sends `POST /api/coach` with a Firebase ID token, a question, and up to ten recent hints and mistakes each. The server validates request size and shape, verifies the account through Firebase, rate-limits requests per verified user and per running instance, then sends the minimized context to Groq. Provider errors and timeouts reach the UI as a short status and local advice. The Firebase token is used only with Firebase and does not go to Groq.
 
-Local profiles and attempt histories use browser storage. Firebase profiles are private to the owner. The public leaderboard stores a display name, city, Firebase-derived player identifier, puzzle metadata, and scores. Its rules reject extra fields and disallow email-like display names and cities. Daily replays retain the best result by accuracy, then fewest hints, then time. The new collection starts fresh, and the proposed rules deny client access to the legacy result collection.
+Local profiles and attempt histories use browser storage. Firebase profiles are private to the owner. The public leaderboard stores a display name, city, Firebase-derived player identifier, puzzle metadata, and scores. Its rules reject extra fields and disallow email-like display names and cities. Daily replays retain the best result by accuracy, then fewest hints, then time. The Arena ranks players by XP first. The same ordering chooses which record to show when a player has several results. The new collection starts fresh, and the proposed rules deny client access to the legacy result collection.
 
 ## Testing
 
@@ -85,6 +87,6 @@ Earlier builds also kept the email password in browser storage. The upgraded app
 
 - Firebase Auth authenticates the writer, but the scoreboard still accepts browser-reported time, XP, hints, and mistakes. It is a casual leaderboard without server-verified gameplay. Public reads are capped at 500 results per query.
 - Pro and referral unlocks are local gameplay features. Invites are self-reported, and hosted AI quotas are per process. A shared rate limiter or provider-side spend caps would be needed for a multi-instance public service.
-- Cloud profile writes do not restore progress on another device. Local records remain the primary source for personal history. Cloud leaderboard writes require a connection and receive no persistent offline retry.
+- Reloading a puzzle resets unfinished moves and its timer. Completed attempts and XP are saved on this browser. Cloud profile writes do not restore progress on another device. Local records remain the primary source for personal history. Cloud leaderboard writes require a connection and receive no persistent offline retry.
 - Google redirect sign-in can fail when third-party storage is blocked. Use the popup in local testing and validate hosting-specific redirect configuration before offering redirects in production.
 - The built-in Coach explains Sudoku constraints and can reveal a correct move. It does not generate a full human-technique solution path. Hosted answers can be incorrect.

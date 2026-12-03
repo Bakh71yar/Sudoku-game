@@ -1,6 +1,6 @@
 import { createPuzzle, dailyPuzzle, DIFFICULTIES } from "./js/sudoku.js";
 import { accountIdFor, clearActiveUser, createUserProfile, findAccount, getAccounts, getLocalResults, getUser, purgeLegacyPasswords, saveLocalResult, saveUser } from "./js/storage.js";
-import { bestDailyRows, calculateScore, todayKey, updateDailyStreak } from "./js/progress.js";
+import { bestArenaRows, bestDailyRows, calculateScore, todayKey, updateDailyStreak } from "./js/progress.js";
 import { buildCoachContext, coachFallback, requestAiCoach } from "./js/coach.js";
 import { getFirebaseServices, loadFirebaseResults, saveFirebaseProfile, saveFirebaseResult, signInOrCreateEmailUser, verifiedSession } from "./js/firebase.js";
 
@@ -1278,30 +1278,12 @@ async function renderLeaderboard() {
   }
 
   if (!arenaRoot) return;
-  const byUser = new Map();
-  [...firebaseResults, ...localResults, ...accountResults, ...profileRows]
-    .filter((result) => cityMatches(result, city))
-    .forEach((result) => {
-    const previous = byUser.get(result.userId);
-    if (
-      !previous ||
-      (result.xp || 0) > (previous.xp || 0) ||
-      result.seconds < previous.seconds ||
-      (result.seconds === previous.seconds &&
-        result.accuracy > previous.accuracy)
-    ) {
-      byUser.set(result.userId, result);
-    }
-  });
+  const rows = bestArenaRows(
+    [...firebaseResults, ...localResults, ...accountResults, ...profileRows]
+      .filter((result) => cityMatches(result, city)),
+  );
   const cityLabel = document.querySelector("[data-city-label]");
   if (cityLabel) cityLabel.textContent = city === "all" ? "Все города" : `Топ игроков из ${city}`;
-  const rows = [...byUser.values()].sort((a, b) => {
-    if ((b.xp || 0) !== (a.xp || 0)) return (b.xp || 0) - (a.xp || 0);
-    if ((b.completed || 0) !== (a.completed || 0)) return (b.completed || 0) - (a.completed || 0);
-    if (b.accuracy !== a.accuracy) return b.accuracy - a.accuracy;
-    if (a.seconds !== b.seconds) return a.seconds - b.seconds;
-    return a.mistakes - b.mistakes;
-  });
   if (!rows.length) {
     const user = getUser();
     arenaRoot.innerHTML = user.signedIn
