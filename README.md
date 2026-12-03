@@ -20,7 +20,7 @@ npm ci
 npm start
 ```
 
-Open [http://127.0.0.1:8787](http://127.0.0.1:8787). This serves the UI and its API together. Guest profiles, progression, and local coaching work with no environment file. The current UI is in Russian.
+Open [http://127.0.0.1:8787](http://127.0.0.1:8787). This serves the UI and its API together. Guest profiles, progression, and local coaching work with no environment file. The game interface is in English.
 
 ### Optional cloud features
 
