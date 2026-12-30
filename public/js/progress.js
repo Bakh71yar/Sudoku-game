@@ -57,3 +57,51 @@ export function updateDailyStreak(user, dayKey = todayKey()) {
   user.lastStreakDate = dayKey;
   return user.streak;
 }
+
+function mergeRecords(local, cloud, choose) {
+  const merged = { ...cloud, ...local };
+  for (const key of Object.keys(merged)) {
+    if (local?.[key] !== undefined && cloud?.[key] !== undefined) merged[key] = choose(local[key], cloud[key]);
+  }
+  return merged;
+}
+
+/**
+ * Combine this browser's profile with the saved cloud profile. Repeating the
+ * merge changes nothing, and neither side can reset the other to zero.
+ */
+export function mergeCloudProfile(local, cloud) {
+  if (!cloud) return local;
+  const earliest = (a, b) => ((b.completedAt || "") < (a.completedAt || "") ? b : a);
+  const busiest = (a, b) => ((b.games || 0) > (a.games || 0) ? b : a);
+  const highest = (a, b) => Math.max(a || 0, b || 0);
+
+  // Averages only make sense with the totals they were calculated from.
+  const cloudLeads = (cloud.completed || 0) - (local.completed || 0) || (cloud.xp || 0) - (local.xp || 0);
+  const totals = cloudLeads > 0 ? cloud : local;
+  const localDay = local.lastStreakDate || "";
+  const cloudDay = cloud.lastStreakDate || "";
+  const streak = localDay === cloudDay
+    ? highest(local.streak, cloud.streak)
+    : (cloudDay > localDay ? cloud : local).streak || 0;
+
+  return {
+    ...local,
+    xp: highest(local.xp, cloud.xp),
+    completed: totals.completed || 0,
+    totalSeconds: totals.totalSeconds || 0,
+    averageSeconds: totals.averageSeconds || 0,
+    accuracy: totals.accuracy || 0,
+    streak,
+    lastStreakDate: cloudDay > localDay ? cloudDay : localDay,
+    pro: Boolean(local.pro || cloud.pro),
+    proSource: local.proSource || cloud.proSource || "",
+    proTrialUntil: [local.proTrialUntil || "", cloud.proTrialUntil || ""].sort()[1],
+    completedPuzzles: mergeRecords(local.completedPuzzles, cloud.completedPuzzles, earliest),
+    cleanNoHintPuzzles: mergeRecords(local.cleanNoHintPuzzles, cloud.cleanNoHintPuzzles, earliest),
+    dailyStats: mergeRecords(local.dailyStats, cloud.dailyStats, busiest),
+    dailyHintUsage: mergeRecords(local.dailyHintUsage, cloud.dailyHintUsage, highest),
+    dailyAiUsage: mergeRecords(local.dailyAiUsage, cloud.dailyAiUsage, highest),
+    dailyPuzzlePlays: mergeRecords(local.dailyPuzzlePlays, cloud.dailyPuzzlePlays, highest),
+  };
+}

@@ -124,13 +124,13 @@ async function askCoach(page, base, fallbackText) {
   await visibleText(page.locator("[data-ai-answer]"), fallbackText);
 }
 
-async function fillEmailForm(page, email, password, name) {
+async function fillEmailForm(page, email, password, name, create = false) {
   await page.locator('[data-auth-method="email"]').click();
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(password);
   await page.locator("#name").fill(name);
   await page.locator("#city").selectOption("Астана");
-  await page.locator("[data-auth-submit]").click();
+  await page.locator(create ? "[data-auth-create]" : "[data-auth-submit]").click();
 }
 
 async function checkGuest(browser, base, daily) {
@@ -203,7 +203,7 @@ async function checkEmail(browser, base, daily) {
   const email = randomUUID() + "@example.test";
   const password = randomUUID();
   const name = "<b>Browser " + email.slice(0, 8) + "</b>";
-  await fillEmailForm(page, email, password, name);
+  await fillEmailForm(page, email, password, name, true);
   await page.waitForURL("**/profile.html");
   await visibleText(page.locator("[data-profile] h3").first(), name);
   assert.equal(await page.locator("[data-profile] h3 b").count(), 0);
@@ -257,9 +257,25 @@ async function checkEmail(browser, base, daily) {
   await fillEmailForm(page, email, password, name);
   await page.waitForURL("**/profile.html");
   await visibleText(page.locator("[data-profile] h3").first(), name);
+
+  // A second device starts with empty storage and must restore, not reset, progress.
+  const progress = (target) => target.evaluate(() => {
+    const { xp, completed, totalSeconds, accuracy, streak } = JSON.parse(localStorage.getItem("sudokuUser"));
+    return { xp, completed, totalSeconds, accuracy, streak };
+  });
+  const expected = await progress(page);
+  assert.ok(expected.xp > 0 && expected.completed === 2);
+  const device = await setupContext(browser, base, true);
+  const second = await device.newPage();
+  await second.goto(base + "/login.html");
+  await second.locator("[data-auth-submit]:enabled").waitFor();
+  await fillEmailForm(second, email, password, name);
+  await second.waitForURL("**/profile.html");
+  assert.deepEqual(await progress(second), expected);
+  await device.close();
   await reader.close();
   await account.close();
-  console.log("Browser: emulated email sign-up and sign-in, wrong password, logout, public Firestore ranking, best replay, and authenticated Coach fallback passed.");
+  console.log("Browser: emulated email sign-up and sign-in, wrong password, logout, progress on a second device, public Firestore ranking, best replay, and authenticated Coach fallback passed.");
 }
 
 let browser;

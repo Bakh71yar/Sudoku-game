@@ -3,7 +3,7 @@ import { createPuzzle, dailyPuzzle, DIFFICULTIES } from "./js/sudoku.js";
 import { accountIdFor, clearActiveUser, createUserProfile, findAccount, getAccounts, getLocalResults, getUser, purgeLegacyPasswords, saveLocalResult, saveUser } from "./js/storage.js";
 import { bestArenaRows, bestDailyRows, calculateScore, todayKey, updateDailyStreak } from "./js/progress.js";
 import { buildCoachContext, coachFallback, requestAiCoach } from "./js/coach.js";
-import { getFirebaseServices, loadFirebaseResults, saveFirebaseProfile, saveFirebaseResult, signInOrCreateEmailUser, verifiedSession } from "./js/firebase.js";
+import { getFirebaseServices, loadFirebaseResults, saveFirebaseProfile, saveFirebaseResult, sendPasswordReset, signInEmailUser, verifiedSession } from "./js/firebase.js";
 
 const FREE_DAILY_HINT_LIMIT = 3;
 const FREE_DAILY_AI_LIMIT = 3;
@@ -235,7 +235,7 @@ function firebaseAuthErrorMessage(error) {
   const code = error?.code || "";
   const message = error?.message || "Unknown Firebase error";
   if (code === "auth/popup-blocked") {
-    return "Your browser blocked the pop-up. Sign-in will continue in this tab.";
+    return "Your browser blocked the Google window. Allow pop-ups for this site and try again.";
   }
   if (
     code === "auth/popup-closed-by-user" ||
@@ -246,8 +246,11 @@ function firebaseAuthErrorMessage(error) {
   if (code === "auth/operation-not-allowed") {
     return "This sign-in method is disabled in Firebase Authentication.";
   }
-  if (code === "auth/email-already-in-use") return "Incorrect email or password.";
-  if (code === "auth/wrong-password" || code === "auth/invalid-credential") return "Incorrect email or password.";
+  if (code === "auth/email-already-in-use") {
+    return "Could not create the account. If you already have one, sign in instead.";
+  }
+  if (code === "auth/too-many-requests") return "Too many attempts. Wait a few minutes and try again.";
+  if (code === "auth/user-not-found" || code === "auth/wrong-password" || code === "auth/invalid-credential") return "Incorrect email or password.";
   if (code === "auth/weak-password") return "Use a password with at least six characters.";
   if (code === "auth/unauthorized-domain") {
     return "This domain is not authorized in Firebase Authentication.";
@@ -261,30 +264,24 @@ function firebaseAuthErrorMessage(error) {
   return "Sign-in is unavailable. Check the Firebase configuration and try again.";
 }
 
-async function signInWithGoogleProfile({ name, city, avatarId }) {
+async function signInWithGoogleProfile(details) {
   const services = await getFirebaseServices();
-  const pending = {
-    name,
-    city,
-    avatarId,
-    startedAt: new Date().toISOString(),
-  };
-  localStorage.setItem("sudokuPendingGoogleProfile", JSON.stringify(pending));
-  try {
-    setAuthStatus("Opening Google sign-in...");
-    const result = await services.authModule.signInWithPopup(
-      services.auth,
-      services.provider,
-    );
-    await applyFirebaseGoogleUser(result.user);
-  } catch (error) {
-    if (error?.code !== "auth/popup-blocked") throw error;
-    setAuthStatus("Pop-up blocked. Continuing in this tab...");
-    await services.authModule.signInWithRedirect(
-      services.auth,
-      services.provider,
-    );
-  }
+  setAuthStatus("Opening Google sign-in...");
+  const result = await services.authModule.signInWithPopup(services.auth, services.provider);
+  await applyFirebaseGoogleUser(result.user, details);
+}
+
+// Restore cloud progress before leaving the page, but never trap the player here.
+async function finishSignIn(user, message) {
+  saveUser(user);
+  updateTopbar();
+  setAuthStatus("Restoring your progress...");
+  await Promise.race([
+    saveFirebaseProfile(user),
+    new Promise((resolve) => window.setTimeout(resolve, 6000)),
+  ]);
+  toast(message);
+  window.setTimeout(() => (location.href = "profile.html"), 700);
 }
 
 function profileFromFirebaseUser(firebaseUser, pending = {}) {
@@ -308,36 +305,10 @@ function profileFromFirebaseUser(firebaseUser, pending = {}) {
   return user;
 }
 
-async function finishGoogleRedirectIfNeeded() {
-  if (document.body.dataset.page !== "login") return;
-  try {
-    const services = await getFirebaseServices();
-    const result = await services.authModule.getRedirectResult(services.auth);
-    if (result?.user) await applyFirebaseGoogleUser(result.user);
-  } catch (error) {
-    if (localStorage.getItem("sudokuPendingGoogleProfile")) {
-      localStorage.removeItem("sudokuPendingGoogleProfile");
-      toast(firebaseAuthErrorMessage(error));
-    }
-  }
-}
-
-async function applyFirebaseGoogleUser(firebaseUser) {
-  let pending = {};
-  try {
-    pending = JSON.parse(localStorage.getItem("sudokuPendingGoogleProfile") || "{}") || {};
-  } catch {
-    // A stale or malformed pending profile does not block Google sign-in.
-  }
-  localStorage.removeItem("sudokuPendingGoogleProfile");
-  const user = profileFromFirebaseUser(firebaseUser, pending);
+async function applyFirebaseGoogleUser(firebaseUser, details) {
+  const user = profileFromFirebaseUser(firebaseUser, details);
   if (user.name.includes("@")) user.name = "Google Player";
-  setAuthStatus(`Creating ${user.name}'s profile...`);
-  saveUser(user);
-  updateTopbar();
-  toast("Signed in with Google.");
-  void saveFirebaseProfile(user);
-  window.setTimeout(() => (location.href = "profile.html"), 700);
+  await finishSignIn(user, "Signed in with Google.");
 }
 
 function localResultsFromAccounts(date = null) {
@@ -1476,6 +1447,8 @@ function initAuth() {
   const passwordInput = form.querySelector("#password");
   const submit = form.querySelector("[data-auth-submit]");
   const avatarInput = form.querySelector("[data-avatar-input]");
+  const emailActions = form.querySelector("[data-email-actions]");
+  const createButton = form.querySelector("[data-auth-create]");
 
   function setMethod(method) {
     methodInput.value = method;
@@ -1484,6 +1457,7 @@ function initAuth() {
     });
     emailField.style.display = method === "email" ? "grid" : "none";
     passwordField.style.display = method === "email" ? "grid" : "none";
+    emailActions.style.display = method === "email" ? "flex" : "none";
     emailInput.required = method === "email";
     passwordInput.required = method === "email";
     submit.textContent =
@@ -1492,7 +1466,7 @@ function initAuth() {
           ? "Continue with Google"
           : "Preparing Google sign-in..."
         : method === "email"
-          ? "Sign in or create an account"
+          ? "Sign in"
           : "Continue as a guest";
     submit.disabled = method === "google" && !firebaseReady;
   }
@@ -1539,8 +1513,27 @@ function initAuth() {
       toast(firebaseAuthErrorMessage(error));
     });
 
+  form.querySelector("[data-password-reset]").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const email = emailInput.value.trim();
+    if (!email || !emailInput.reportValidity()) {
+      toast("Enter your email first.");
+      return;
+    }
+    button.disabled = true;
+    try {
+      await sendPasswordReset(email);
+      toast("If this account exists, a reset link has been sent.");
+    } catch (error) {
+      toast(firebaseAuthErrorMessage(error));
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const create = event.submitter === createButton;
     const data = new FormData(form);
     const method = data.get("method").toString();
     const email = data.get("email").toString().trim().toLowerCase();
@@ -1579,10 +1572,9 @@ function initAuth() {
       try {
         submit.disabled = true;
         submit.textContent = "Opening Google...";
-        setAuthStatus("Starting Google redirect...");
+        setAuthStatus("Starting Google sign-in...");
         await signInWithGoogleProfile({ name, city, avatarId });
       } catch (error) {
-        localStorage.removeItem("sudokuPendingGoogleProfile");
         setAuthStatus(firebaseAuthErrorMessage(error));
         toast(firebaseAuthErrorMessage(error));
         submit.disabled = false;
@@ -1604,12 +1596,13 @@ function initAuth() {
     if (method === "email") {
       try {
         submit.disabled = true;
+        createButton.disabled = true;
         submit.textContent = "Checking your email...";
-        const credential = await signInOrCreateEmailUser({ email, password });
+        const credential = await signInEmailUser({ email, password, create });
         firebaseEmailUser = credential.user;
       } catch (error) {
-          toast(firebaseAuthErrorMessage(error));
-        submit.disabled = false;
+        toast(firebaseAuthErrorMessage(error));
+        createButton.disabled = false;
         setMethod("email");
         return;
       }
@@ -1636,15 +1629,7 @@ function initAuth() {
     user.avatarId = avatarId;
     user.signedIn = true;
     if (firebaseEmailUser) user.firebaseUid = firebaseEmailUser.uid;
-    saveUser(user);
-    saveFirebaseProfile(user);
-    updateTopbar();
-    toast(
-      existing
-        ? "Signed in."
-        : "Account created. Your stats start at zero.",
-    );
-    window.setTimeout(() => (location.href = "profile.html"), 700);
+    await finishSignIn(user, create ? "Account created. Your stats start at zero." : "Signed in.");
   });
 }
 
@@ -1659,6 +1644,7 @@ function initProButtons() {
 function boot() {
   purgeLegacyPasswords();
   localStorage.removeItem("sudokuAuthDebug");
+  localStorage.removeItem("sudokuPendingGoogleProfile");
   injectThemeToggle();
   applyTheme();
   updateTopbar();
@@ -1671,7 +1657,6 @@ function boot() {
   renderEarnProBlocks();
   renderAiCoachPage();
   initAuth();
-  void finishGoogleRedirectIfNeeded();
   initGame();
   initProButtons();
 }

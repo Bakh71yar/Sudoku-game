@@ -30,7 +30,7 @@ Use the [isolated live-integration runbook](docs/isolated-live-testing.md) to te
 | --- | --- |
 | `FIREBASE_WEB_CONFIG` | Optional JSON with `apiKey`, `authDomain`, `projectId`, and `appId`. These Firebase web identifiers are returned by `GET /api/config`. Never use service-account credentials here. |
 | `GROQ_API_KEY` | Server-only secret for hosted AI. Leave empty to use the built-in Coach. |
-| `GROQ_MODEL` | Optional model override. Defaults to `llama-3.1-8b-instant`. |
+| `GROQ_MODEL` | Optional model override. Defaults to `openai/gpt-oss-20b`. |
 | `PORT` | Local loopback port. Defaults to `8787`. |
 
 The repository includes Vercel function entry points in `api/` and uses `public/` as its static output. Git-triggered deployments are disabled in `vercel.json`. Set environment variables in the host separately when a deployment is approved.
@@ -87,6 +87,7 @@ Earlier builds also kept the email password in browser storage. The upgraded app
 
 - Firebase Auth authenticates the writer, but the scoreboard still accepts browser-reported time, XP, hints, and mistakes. It is a casual leaderboard without server-verified gameplay. Public reads are capped at 500 results per query.
 - Pro and referral unlocks are local gameplay features. Invites are self-reported, and hosted AI quotas are per process. A shared rate limiter or provider-side spend caps would be needed for a multi-instance public service.
-- Reloading a puzzle resets unfinished moves and its timer. Completed attempts and XP are saved on this browser. Cloud profile writes do not restore progress on another device. Local records remain the primary source for personal history. Cloud leaderboard writes require a connection and receive no persistent offline retry.
-- Google redirect sign-in can fail when third-party storage is blocked. Use the popup in local testing and validate hosting-specific redirect configuration before offering redirects in production.
+- Reloading a puzzle resets unfinished moves and its timer. Completed attempts and XP are saved on this browser. Signing in on another device restores totals, streak, and completed puzzles from the cloud profile; coach reviews and invites stay in the browser where they were created. Cloud leaderboard writes require a connection and receive no persistent offline retry.
+- Google sign-in uses a pop-up only. Redirect sign-in is unreliable on this domain because browsers block third-party storage, so players must allow pop-ups.
+- Profiles are merged with the cloud copy in a transaction. If two devices play offline at the same time, puzzle records are combined, but XP and totals come from the higher profile.
 - The built-in Coach explains Sudoku constraints and can reveal a correct move. It does not generate a full human-technique solution path. Hosted answers can be incorrect.

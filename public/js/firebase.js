@@ -1,4 +1,5 @@
-import { compareDailyPerformance, todayKey } from "./progress.js";
+import { compareDailyPerformance, mergeCloudProfile, todayKey } from "./progress.js";
+import { findAccount, getUser, saveUser } from "./storage.js";
 
 let servicesPromise;
 
@@ -37,51 +38,64 @@ export async function verifiedSession(profile) {
   return services.auth.currentUser?.uid === profile.firebaseUid ? services : null;
 }
 
-export async function signInOrCreateEmailUser({ email, password }) {
+export async function signInEmailUser({ email, password, create }) {
+  const { auth, authModule } = await getFirebaseServices();
+  return create
+    ? authModule.createUserWithEmailAndPassword(auth, email, password)
+    : authModule.signInWithEmailAndPassword(auth, email, password);
+}
+
+export async function sendPasswordReset(email) {
   const { auth, authModule } = await getFirebaseServices();
   try {
-    return await authModule.signInWithEmailAndPassword(auth, email, password);
+    await authModule.sendPasswordResetEmail(auth, email);
   } catch (error) {
-    if (!["auth/user-not-found", "auth/invalid-credential"].includes(error?.code)) throw error;
-    try {
-      return await authModule.createUserWithEmailAndPassword(auth, email, password);
-    } catch (creationError) {
-      if (creationError?.code === "auth/email-already-in-use") throw error;
-      throw creationError;
-    }
+    // Do not reveal whether an address has an account.
+    if (error?.code !== "auth/user-not-found") throw error;
   }
 }
 
+// Reads the cloud profile and merges it with the local one before writing, so
+// signing in on a new device restores progress instead of overwriting it.
 export async function saveFirebaseProfile(user) {
   try {
     const services = await verifiedSession(user);
     if (!services) return false;
-    const { doc, setDoc, serverTimestamp } = services.firestoreModule;
+    const { doc, runTransaction, serverTimestamp } = services.firestoreModule;
     const id = `${user.method}:${user.firebaseUid}`;
-    await setDoc(doc(services.db, "profiles", id), {
-      id,
-      name: user.name,
-      city: user.city,
-      method: user.method,
-      avatarId: user.avatarId,
-      pro: Boolean(user.pro),
-      proSource: user.proSource,
-      proTrialUntil: user.proTrialUntil,
-      cleanNoHintPuzzles: user.cleanNoHintPuzzles,
-      xp: user.xp,
-      completedPuzzles: user.completedPuzzles,
-      dailyStats: user.dailyStats,
-      dailyHintUsage: user.dailyHintUsage,
-      dailyAiUsage: user.dailyAiUsage,
-      dailyPuzzlePlays: user.dailyPuzzlePlays,
-      lastStreakDate: user.lastStreakDate,
-      totalSeconds: user.totalSeconds,
-      completed: user.completed,
-      averageSeconds: user.averageSeconds,
-      streak: user.streak,
-      accuracy: user.accuracy,
-      updatedAt: serverTimestamp(),
-    }, { merge: true });
+    const reference = doc(services.db, "profiles", id);
+    const merged = await runTransaction(services.db, async (transaction) => {
+      const saved = await transaction.get(reference);
+      const merged = mergeCloudProfile(user, saved.exists() ? saved.data() : null);
+      transaction.set(reference, {
+        id,
+        name: merged.name,
+        city: merged.city,
+        method: merged.method,
+        avatarId: merged.avatarId,
+        pro: Boolean(merged.pro),
+        proSource: merged.proSource,
+        proTrialUntil: merged.proTrialUntil,
+        cleanNoHintPuzzles: merged.cleanNoHintPuzzles,
+        xp: merged.xp,
+        completedPuzzles: merged.completedPuzzles,
+        dailyStats: merged.dailyStats,
+        dailyHintUsage: merged.dailyHintUsage,
+        dailyAiUsage: merged.dailyAiUsage,
+        dailyPuzzlePlays: merged.dailyPuzzlePlays,
+        lastStreakDate: merged.lastStreakDate,
+        totalSeconds: merged.totalSeconds,
+        completed: merged.completed,
+        averageSeconds: merged.averageSeconds,
+        streak: merged.streak,
+        accuracy: merged.accuracy,
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+      return merged;
+    });
+    // The player may have continued or signed out while the request was running.
+    const active = getUser();
+    if (active.id === user.id && findAccount(user.id)) saveUser(mergeCloudProfile(active, merged));
     return true;
   } catch {
     console.warn("Firebase profile sync unavailable.");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildCoachContext, coachFallback, requestAiCoach } from "../public/js/coach.js";
-import { bestArenaRows, bestDailyRows, calculateScore, todayKey, updateDailyStreak } from "../public/js/progress.js";
+import { bestArenaRows, bestDailyRows, calculateScore, mergeCloudProfile, todayKey, updateDailyStreak } from "../public/js/progress.js";
 import { getLocalResults, getUser, purgeLegacyPasswords, saveLocalResult, saveUser } from "../public/js/storage.js";
 import { firebaseConfig } from "../server/config.js";
 
@@ -146,4 +146,43 @@ test("Arena picks each player's strongest row using the same order as the rankin
   const rows = [best, runnerUp, fast, older];
   assert.deepEqual(bestArenaRows(rows), [best, runnerUp]);
   assert.deepEqual(bestArenaRows(rows.toReversed()), [best, runnerUp]);
+});
+
+test("signing in on a new device restores cloud progress instead of resetting it", () => {
+  const cloud = {
+    xp: 900, completed: 12, totalSeconds: 2400, averageSeconds: 200, accuracy: 91,
+    streak: 5, lastStreakDate: "2026-03-10", pro: true, proSource: "invite", proTrialUntil: "",
+    completedPuzzles: { "easy-1": { completedAt: "2026-03-01T10:00:00Z", xp: 80 } },
+    dailyStats: { "2026-03-10": { games: 3 } }, dailyPuzzlePlays: { "2026-03-10": 1 },
+  };
+  const blank = {
+    id: "email:one", name: "New name", theme: "dark", xp: 0, completed: 0, totalSeconds: 0, averageSeconds: 0,
+    accuracy: 0, streak: 0, lastStreakDate: "", pro: false, proSource: "", proTrialUntil: "",
+    completedPuzzles: {}, dailyStats: {}, dailyPuzzlePlays: {},
+  };
+  const merged = mergeCloudProfile(blank, cloud);
+  assert.deepEqual({ ...merged, ...cloud }, merged);
+  assert.equal(merged.name, "New name");
+  assert.equal(merged.theme, "dark");
+  assert.deepEqual(mergeCloudProfile(merged, cloud), merged);
+  assert.equal(mergeCloudProfile(blank, null), blank);
+});
+
+test("cloud merge keeps newer local progress and combines puzzle records", () => {
+  const local = {
+    xp: 500, completed: 6, totalSeconds: 600, averageSeconds: 100, accuracy: 95, streak: 1, lastStreakDate: "2026-03-12",
+    completedPuzzles: { "easy-1": { completedAt: "2026-03-05T10:00:00Z" }, "easy-2": { completedAt: "2026-03-12T10:00:00Z" } },
+    dailyStats: { "2026-03-12": { games: 2 } }, dailyHintUsage: { "2026-03-12": 1 },
+  };
+  const cloud = {
+    xp: 400, completed: 5, totalSeconds: 900, averageSeconds: 180, accuracy: 80, streak: 9, lastStreakDate: "2026-03-10",
+    completedPuzzles: { "easy-1": { completedAt: "2026-03-01T10:00:00Z" }, "hard-1": { completedAt: "2026-03-02T10:00:00Z" } },
+    dailyStats: { "2026-03-12": { games: 1 } }, dailyHintUsage: { "2026-03-12": 3 },
+  };
+  const merged = mergeCloudProfile(local, cloud);
+  assert.deepEqual([merged.xp, merged.completed, merged.averageSeconds, merged.accuracy, merged.streak], [500, 6, 100, 95, 1]);
+  assert.deepEqual(Object.keys(merged.completedPuzzles).sort(), ["easy-1", "easy-2", "hard-1"]);
+  assert.equal(merged.completedPuzzles["easy-1"].completedAt, "2026-03-01T10:00:00Z");
+  assert.equal(merged.dailyStats["2026-03-12"].games, 2);
+  assert.equal(merged.dailyHintUsage["2026-03-12"], 3);
 });

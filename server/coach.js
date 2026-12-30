@@ -141,7 +141,9 @@ async function generateAnswer(fetchImpl, apiKey, model, context, signal) {
         },
         { role: "user", content: JSON.stringify(context) },
       ],
-      max_completion_tokens: 500,
+      // Reasoning tokens count towards this limit on gpt-oss models.
+      max_completion_tokens: model.startsWith("openai/gpt-oss-") ? 1200 : 500,
+      ...(model.startsWith("openai/gpt-oss-") ? { reasoning_effort: "low", include_reasoning: false } : {}),
       temperature: 0.5,
     }),
   });
@@ -160,7 +162,7 @@ async function generateAnswer(fetchImpl, apiKey, model, context, signal) {
 export function createCoachHandler({
   apiKey,
   firebaseKey,
-  model = "llama-3.1-8b-instant",
+  model = "openai/gpt-oss-20b",
   fetchImpl = fetch,
   timeoutMs = 8000,
   authTimeoutMs = 3000,
