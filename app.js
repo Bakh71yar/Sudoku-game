@@ -49,7 +49,7 @@ const FIREBASE_CONFIG = {
 
 const AI_COACH_ENDPOINT = "http://127.0.0.1:8787/api/coach";
 const AI_DEPLOYED_ENDPOINT = "/api/coach";
-const GROQ_DIRECT_API_KEY = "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";
+const GROQ_DIRECT_API_KEY = "";
 const GROQ_DIRECT_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_DIRECT_MODEL = "llama-3.3-70b-versatile";
 const FREE_DAILY_HINT_LIMIT = 3;
